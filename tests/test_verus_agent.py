@@ -91,14 +91,16 @@ class TestVerusConfig:
         cfg = VerusConfig()
         assert cfg.agent_id == AGENT_ID
 
-    def test_uai_integration_default_disabled(self):
+    def test_swarm_registration_default_disabled(self):
         cfg = VerusConfig()
-        assert cfg.uai_integration_enabled is False
+        assert cfg.swarm_registration_enabled is False
 
-    def test_uai_integration_env_override(self, monkeypatch):
-        monkeypatch.setenv("VERUS_UAI_INTEGRATION_ENABLED", "false")
+    def test_swarm_registration_env_override(self, monkeypatch):
+        monkeypatch.setenv("VERUS_SWARM_REGISTRATION_ENABLED", "true")
+        monkeypatch.setenv("VERUS_SWARM_COORDINATOR_URL", "https://coordinator.example")
         cfg = VerusConfig()
-        assert cfg.uai_integration_enabled is False
+        assert cfg.swarm_registration_enabled is True
+        assert cfg.swarm_coordinator_url == "https://coordinator.example"
 
     def test_capabilities_count(self):
         # there used to be exactly 14 core capabilities; allow new ones to

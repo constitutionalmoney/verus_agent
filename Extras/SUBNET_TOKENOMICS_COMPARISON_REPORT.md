@@ -1,7 +1,6 @@
 # How Subnets Compete for Emissions: Bittensor vs VerusTensor
 
 > **Date**: March 2026  
-> **Prepared for**: UAI-e-Gold Project  
 > **Purpose**: Plain-language explanation of how VerusTensor models subnet competition for VT emissions, compared side-by-side with Bittensor's dTAO system
 
 ---

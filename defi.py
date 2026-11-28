@@ -597,7 +597,7 @@ class VerusDeFiManager:
         Parameters
         ----------
         basket_name : str
-            Name of the revenue-sharing basket (e.g., ``"UAI.Revenue"``).
+            Name of the revenue-sharing basket (e.g., ``"Example.Revenue"``).
         controller_identity : str
             VerusID with authority over the basket (for governance).
         reserve_currencies : list[str], optional
@@ -665,12 +665,12 @@ class VerusDeFiManager:
         )
 
     # ------------------------------------------------------------------
-    # UAI PBaaS Chain Prototype (Phase 4 — Issue #9 §5.2)
+    # PBaaS Chain Prototype (Phase 4 — Issue #9 §5.2)
     # ------------------------------------------------------------------
 
-    async def define_uai_pbaas_chain(
+    async def define_pbaas_chain(
         self,
-        chain_name: str = "UAI",
+        chain_name: str = "ExampleChain",
         controller_identity: str = "",
         id_registration_fees: float = 10.0,
         id_referral_levels: int = 3,
@@ -681,7 +681,7 @@ class VerusDeFiManager:
         era_options: Optional[Dict[str, Any]] = None,
     ) -> DeFiOperationResult:
         """
-        Define a dedicated UAI PBaaS chain on Verus for high-throughput
+        Define a dedicated PBaaS chain on Verus for high-throughput
         agent operations.
 
         A PBaaS chain provides:
@@ -691,12 +691,12 @@ class VerusDeFiManager:
           - Full interop with Verus mainnet via cross-chain bridge
           - Custom fee structures for marketplace transactions
 
-        This implements Issue #9 §5.2: "UAI PBaaS Chain Consideration".
+        This implements the PBaaS chain proposal in Issue #9 §5.2.
 
         Parameters
         ----------
         chain_name : str
-            Name of the PBaaS chain (e.g., ``"UAI"``).
+            Name of the PBaaS chain (e.g., ``"ExampleChain"``).
         controller_identity : str
             VerusID governing the chain.
         id_registration_fees : float
@@ -751,7 +751,7 @@ class VerusDeFiManager:
             definition["minpreconversion"] = [0] * len(reserves)
 
         logger.info(
-            "Defining UAI PBaaS chain: %s (ID fees=%s, block_time=%ds, reserves=%s)",
+            "Defining PBaaS chain: %s (ID fees=%s, block_time=%ds, reserves=%s)",
             chain_name, id_registration_fees, block_time, reserves,
         )
 

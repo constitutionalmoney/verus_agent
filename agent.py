@@ -2,8 +2,7 @@
 Verus Blockchain Specialist Agent — Main Agent Class
 
 Integrates all Verus modules (CLI, VerusID, DeFi, Login, Storage) into
-a single autonomous agent that registers with the UAI Neural Swarm
-Coordinator and exposes Verus capabilities to the swarm task queue.
+a single agent that optionally registers with a swarm coordinator and exposes Verus capabilities to the swarm task queue.
 
 Follows the canonical AutonomousAgent pattern from neural_swarm_intelligence.py
 and the LegalRAGAgent pattern for health monitoring, messaging, and learning.
@@ -29,6 +28,7 @@ from verus_agent.config import (
     AGENT_CATEGORY,
     AGENT_DOMAIN,
     AGENT_ROLE,
+    APP_NAMESPACE,
     VerusConfig,
 )
 from verus_agent.defi import VerusDeFiManager
@@ -53,7 +53,7 @@ from verus_agent.runtime_policy import (
     requires_mutation_authorization,
     validate_confirmed_result,
 )
-from verus_agent.storage import VerusStorageManager
+from verus_agent.storage import VDXF_STORAGE_CHUNK, VerusStorageManager
 from verus_agent.swarm_security import VerusSwarmSecurity
 from verus_agent.vdxf_builder import ContentMultiMapBuilder, DataDescriptorBuilder
 from verus_agent.verusid import VerusIDManager
@@ -126,7 +126,7 @@ class TaskResult:
 
 class VerusBlockchainAgent:
     """
-    Verus Blockchain Specialist Agent for the UAI Neural Swarm.
+    Verus Blockchain Specialist Agent with optional swarm integration.
 
     Capabilities:
         verus.identity.create   — Create a new VerusID
@@ -313,11 +313,11 @@ class VerusBlockchainAgent:
 
         self._running = True
 
-        # Register with UAI swarm unless explicitly disabled.
-        if self.config.uai_integration_enabled:
+        # Register with the swarm only when enabled.
+        if self.config.swarm_registration_enabled:
             await self._register_with_swarm()
         else:
-            logger.info("UAI integration disabled; skipping swarm registration.")
+            logger.info("Swarm registration disabled.")
 
         # Start background loops
         asyncio.create_task(self._task_processing_loop())
@@ -936,7 +936,7 @@ class VerusBlockchainAgent:
         result = await self.storage_manager.store_file_data_wrapper(
             identity_name=params["identity_name"],
             file_path=params["file_path"],
-            vdxf_key=params.get("vdxf_key", "vrsc::uai.storage.chunk"),
+            vdxf_key=params.get("vdxf_key", VDXF_STORAGE_CHUNK),
             label=params.get("label"),
             mime_type=params.get("mime_type", "application/octet-stream"),
             create_mmr=params.get("create_mmr", True),
@@ -952,7 +952,7 @@ class VerusBlockchainAgent:
             identity_name=params["identity_name"],
             file_path=params["file_path"],
             z_address=params["z_address"],
-            vdxf_key=params.get("vdxf_key", "vrsc::uai.storage.chunk"),
+            vdxf_key=params.get("vdxf_key", VDXF_STORAGE_CHUNK),
         )
         return {"operation": result.operation, "success": result.success,
                 "file_id": result.file_id, "txid": result.txid,
@@ -1445,7 +1445,7 @@ class VerusBlockchainAgent:
     async def _handle_mp_discover(self, **params) -> Dict[str, Any]:
         """Discover agent products registered on-chain."""
         products = await self.marketplace.discover_products(
-            prefix=params.get("prefix", "uai."),
+            prefix=params.get("prefix", f"{APP_NAMESPACE}."),
             limit=params.get("limit", 50),
         )
         return {
@@ -1556,8 +1556,8 @@ class VerusBlockchainAgent:
         return {"success": result.success, "txid": result.txid, "error": result.error}
 
     async def _handle_defi_pbaas_chain(self, **params) -> Dict[str, Any]:
-        """Define and launch a UAI PBaaS sidechain."""
-        result = await self.defi_manager.define_uai_pbaas_chain(
+        """Define and launch a PBaaS sidechain."""
+        result = await self.defi_manager.define_pbaas_chain(
             chain_name=params["chain_name"],
             controller_identity=params["controller_identity"],
             id_registration_fees=params.get("id_registration_fees", 10.0),
@@ -1920,7 +1920,7 @@ class VerusBlockchainAgent:
     # ------------------------------------------------------------------
 
     async def _register_with_swarm(self) -> None:
-        """Register this agent with the UAI swarm coordinator."""
+        """Register this agent with the swarm coordinator."""
         registration = {
             "agent_id": self.agent_id,
             "capabilities": self._active_capabilities(),
@@ -1933,7 +1933,7 @@ class VerusBlockchainAgent:
 
         try:
             async with aiohttp.ClientSession() as session:
-                url = f"{self.config.uai_core_url}/orchestration/agent/register"
+                url = f"{self.config.swarm_coordinator_url}/orchestration/agent/register"
                 async with session.post(url, json=registration, timeout=aiohttp.ClientTimeout(total=10)) as resp:
                     if resp.status == 200:
                         data = await resp.json()

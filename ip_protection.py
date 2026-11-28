@@ -38,34 +38,35 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from verus_agent.cli_wrapper import VerusCLI, VerusError
+from verus_agent.config import APP_NAMESPACE, app_vdxf_key
 from verus_agent.verusid import VerusIDManager
 
 logger = logging.getLogger("verus_agent.ip_protection")
 
 # ---------------------------------------------------------------------------
-# VDXF keys for IP protection (vrsc::uai.model.*)
+# VDXF keys for IP protection (vrsc::verusagent.model.*)
 # ---------------------------------------------------------------------------
 
-VDXF_MODEL_NAME = "vrsc::uai.model.name"
-VDXF_MODEL_VERSION = "vrsc::uai.model.version"
-VDXF_MODEL_HASH = "vrsc::uai.model.hash"
-VDXF_MODEL_HASH_ALGO = "vrsc::uai.model.hash.algo"
-VDXF_MODEL_ARCH = "vrsc::uai.model.arch"
-VDXF_MODEL_LICENSE = "vrsc::uai.model.license"
-VDXF_MODEL_OWNER = "vrsc::uai.model.owner"
-VDXF_MODEL_SIGNATURE = "vrsc::uai.model.sig"
-VDXF_MODEL_CREATED = "vrsc::uai.model.created"
-VDXF_MODEL_SIZE_BYTES = "vrsc::uai.model.size"
-VDXF_MODEL_QUANTIZATION = "vrsc::uai.model.quantization"
+VDXF_MODEL_NAME = app_vdxf_key("model.name")
+VDXF_MODEL_VERSION = app_vdxf_key("model.version")
+VDXF_MODEL_HASH = app_vdxf_key("model.hash")
+VDXF_MODEL_HASH_ALGO = app_vdxf_key("model.hash.algo")
+VDXF_MODEL_ARCH = app_vdxf_key("model.arch")
+VDXF_MODEL_LICENSE = app_vdxf_key("model.license")
+VDXF_MODEL_OWNER = app_vdxf_key("model.owner")
+VDXF_MODEL_SIGNATURE = app_vdxf_key("model.sig")
+VDXF_MODEL_CREATED = app_vdxf_key("model.created")
+VDXF_MODEL_SIZE_BYTES = app_vdxf_key("model.size")
+VDXF_MODEL_QUANTIZATION = app_vdxf_key("model.quantization")
 
 # Storage references (off-chain pointers)
-VDXF_STORAGE_PRIMARY = "vrsc::uai.model.storage.primary"
-VDXF_STORAGE_BACKUP = "vrsc::uai.model.storage.backup"
-VDXF_STORAGE_KEY_ENC = "vrsc::uai.model.storage.key.encrypted"
+VDXF_STORAGE_PRIMARY = app_vdxf_key("model.storage.primary")
+VDXF_STORAGE_BACKUP = app_vdxf_key("model.storage.backup")
+VDXF_STORAGE_KEY_ENC = app_vdxf_key("model.storage.key.encrypted")
 
 # Watermark / buyer tracking
-VDXF_WATERMARK_BUYER = "vrsc::uai.model.watermark.buyer"
-VDXF_WATERMARK_HASH = "vrsc::uai.model.watermark.hash"
+VDXF_WATERMARK_BUYER = app_vdxf_key("model.watermark.buyer")
+VDXF_WATERMARK_HASH = app_vdxf_key("model.watermark.hash")
 
 
 class ModelLicenseType(str, Enum):
@@ -94,7 +95,7 @@ class StorageBackend(str, Enum):
 @dataclass
 class ModelRegistration:
     """On-chain model identity with provenance data."""
-    model_identity: str             # VerusID (e.g., "UAICode7B@")
+    model_identity: str             # VerusID (e.g., "DemoCode7B@")
     name: str
     version: str
     model_hash: str                 # SHA-256 of the model file
@@ -180,19 +181,19 @@ class VerusIPProtection:
 
         # Register a model on-chain
         result = await ip.register_model(
-            model_name="UAICode7B",
-            model_file_path="/models/uai-code-7b-q4.gguf",
+            model_name="DemoCode7B",
+            model_file_path="/models/demo-code-7b-q4.gguf",
             architecture="llama-7b",
-            owner_identity="UAICluster@",
+            owner_identity="DemoCluster@",
         )
 
         # Verify model integrity
-        check = await ip.verify_integrity("UAICode7B@", "/models/uai-code-7b-q4.gguf")
+        check = await ip.verify_integrity("DemoCode7B@", "/models/demo-code-7b-q4.gguf")
         assert check.matches
 
         # Register off-chain storage
         await ip.register_storage_reference(
-            "UAICode7B@", "ipfs://QmXyz...", StorageBackend.IPFS,
+            "DemoCode7B@", "ipfs://QmXyz...", StorageBackend.IPFS,
         )
     """
 
@@ -1072,7 +1073,7 @@ class VerusIPProtection:
         Parameters
         ----------
         model_identity : str
-            The model's VerusID (e.g. ``"UAICode7B@"``).
+            The model's VerusID (e.g. ``"DemoCode7B@"``).
         aes_key_b64 : str
             Base64-encoded AES-256 key.
         z_address : str
@@ -1087,7 +1088,7 @@ class VerusIPProtection:
 
         # Compose memo field (max 512 bytes in Sapling transactions)
         memo_payload = json.dumps({
-            "type": "uai_model_key",
+            "type": f"{APP_NAMESPACE}_model_key",
             "model": model_identity,
             "key": aes_key_b64,
             "ts": datetime.now().isoformat(),

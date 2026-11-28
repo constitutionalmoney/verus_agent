@@ -1,5 +1,5 @@
 """
-Verus Blockchain Specialist Agent — UAI Neural Swarm Integration
+Verus Blockchain Specialist Agent — Optional Swarm Integration
 
 Purpose-built agent for developing on the Verus Blockchain (VRSC),
 leveraging protocol-level primitives: currencies, DeFi, VerusID,

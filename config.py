@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, Optional
 import os
+import re
 
 
 class VerusNetwork(str, Enum):
@@ -448,54 +449,64 @@ AGENT_CAPABILITIES = [
 # ---------------------------------------------------------------------------
 # VDXF Namespace Keys (common prefixes)
 # ---------------------------------------------------------------------------
+# Project-owned record and payload names are selected once per process.
+APP_NAMESPACE = os.getenv("VERUS_APP_NAMESPACE", "verusagent")
+if not re.fullmatch(r"[a-z][a-z0-9_]*", APP_NAMESPACE):
+    raise ValueError("VERUS_APP_NAMESPACE must be a lowercase identifier")
+
+
+def app_vdxf_key(suffix: str) -> str:
+    return f"vrsc::{APP_NAMESPACE}.{suffix}"
+
+
 VDXF_NAMESPACE = {
-    "uai_agent": "vrsc::uai.agent",
-    "uai_license": "vrsc::uai.license",
-    "uai_license_expiry": "vrsc::uai.license.expiry",
-    "uai_model_hash": "vrsc::uai.model.hash",
-    "uai_model_metadata": "vrsc::uai.model.metadata",
-    "uai_agent_config": "vrsc::uai.agent.config",
+    f"{APP_NAMESPACE}_agent": app_vdxf_key("agent"),
+    f"{APP_NAMESPACE}_license": app_vdxf_key("license"),
+    f"{APP_NAMESPACE}_license_expiry": app_vdxf_key("license.expiry"),
+    f"{APP_NAMESPACE}_model_hash": app_vdxf_key("model.hash"),
+    f"{APP_NAMESPACE}_model_metadata": app_vdxf_key("model.metadata"),
+    f"{APP_NAMESPACE}_agent_config": app_vdxf_key("agent.config"),
     # Swarm Security VDXF keys
-    "agent_role": "vrsc::uai.agent.role",
-    "agent_permissions": "vrsc::uai.agent.permissions",
-    "agent_version": "vrsc::uai.agent.version",
-    "agent_model_hash": "vrsc::uai.agent.modelhash",
-    "agent_config_enc": "vrsc::uai.agent.config.encrypted",
-    "agent_endpoint": "vrsc::uai.agent.endpoint",
-    "agent_health": "vrsc::uai.agent.health",
-    "swarm_membership": "vrsc::uai.swarm.membership",
+    "agent_role": app_vdxf_key("agent.role"),
+    "agent_permissions": app_vdxf_key("agent.permissions"),
+    "agent_version": app_vdxf_key("agent.version"),
+    "agent_model_hash": app_vdxf_key("agent.modelhash"),
+    "agent_config_enc": app_vdxf_key("agent.config.encrypted"),
+    "agent_endpoint": app_vdxf_key("agent.endpoint"),
+    "agent_health": app_vdxf_key("agent.health"),
+    "swarm_membership": app_vdxf_key("swarm.membership"),
     # Marketplace VDXF keys
-    "product_name": "vrsc::uai.product.name",
-    "product_desc": "vrsc::uai.product.desc",
-    "product_tier": "vrsc::uai.product.tier",
-    "product_price": "vrsc::uai.product.price.vrsc",
-    "product_capabilities": "vrsc::uai.product.capabilities",
-    "license_owner": "vrsc::uai.license.owner",
-    "license_tier": "vrsc::uai.license.tier",
-    "license_rate_limit": "vrsc::uai.license.ratelimit",
+    "product_name": app_vdxf_key("product.name"),
+    "product_desc": app_vdxf_key("product.desc"),
+    "product_tier": app_vdxf_key("product.tier"),
+    "product_price": app_vdxf_key("product.price.vrsc"),
+    "product_capabilities": app_vdxf_key("product.capabilities"),
+    "license_owner": app_vdxf_key("license.owner"),
+    "license_tier": app_vdxf_key("license.tier"),
+    "license_rate_limit": app_vdxf_key("license.ratelimit"),
     # IP Protection VDXF keys
-    "model_name": "vrsc::uai.model.name",
-    "model_version": "vrsc::uai.model.version",
-    "model_arch": "vrsc::uai.model.arch",
-    "model_license": "vrsc::uai.model.license",
-    "model_owner": "vrsc::uai.model.owner",
-    "model_sig": "vrsc::uai.model.sig",
-    "model_size": "vrsc::uai.model.size",
-    "model_quantization": "vrsc::uai.model.quantization",
-    "storage_primary": "vrsc::uai.model.storage.primary",
-    "storage_backup": "vrsc::uai.model.storage.backup",
-    "storage_key_enc": "vrsc::uai.model.storage.key.encrypted",
-    "watermark_buyer": "vrsc::uai.model.watermark.buyer",
-    "watermark_hash": "vrsc::uai.model.watermark.hash",
+    "model_name": app_vdxf_key("model.name"),
+    "model_version": app_vdxf_key("model.version"),
+    "model_arch": app_vdxf_key("model.arch"),
+    "model_license": app_vdxf_key("model.license"),
+    "model_owner": app_vdxf_key("model.owner"),
+    "model_sig": app_vdxf_key("model.sig"),
+    "model_size": app_vdxf_key("model.size"),
+    "model_quantization": app_vdxf_key("model.quantization"),
+    "storage_primary": app_vdxf_key("model.storage.primary"),
+    "storage_backup": app_vdxf_key("model.storage.backup"),
+    "storage_key_enc": app_vdxf_key("model.storage.key.encrypted"),
+    "watermark_buyer": app_vdxf_key("model.watermark.buyer"),
+    "watermark_hash": app_vdxf_key("model.watermark.hash"),
     # Reputation / Attestation VDXF keys
-    "attest_attestor": "vrsc::uai.agent.attestation.attestor",
-    "attest_rating": "vrsc::uai.agent.attestation.rating",
-    "attest_category": "vrsc::uai.agent.attestation.category",
-    "attest_comment": "vrsc::uai.agent.attestation.comment",
-    "attest_timestamp": "vrsc::uai.agent.attestation.timestamp",
-    "attest_signature": "vrsc::uai.agent.attestation.signature",
-    "reputation_score": "vrsc::uai.agent.reputation.score",
-    "reputation_count": "vrsc::uai.agent.reputation.count",
+    "attest_attestor": app_vdxf_key("agent.attestation.attestor"),
+    "attest_rating": app_vdxf_key("agent.attestation.rating"),
+    "attest_category": app_vdxf_key("agent.attestation.category"),
+    "attest_comment": app_vdxf_key("agent.attestation.comment"),
+    "attest_timestamp": app_vdxf_key("agent.attestation.timestamp"),
+    "attest_signature": app_vdxf_key("agent.attestation.signature"),
+    "reputation_score": app_vdxf_key("agent.reputation.score"),
+    "reputation_count": app_vdxf_key("agent.reputation.count"),
     # --- NEW: Agent Profile Schema (from Verus Agent Wiki) ---
     # ari::agent.v1.* namespace (testnet)
     "ari_agent_version": "ari::agent.v1.version",       # i6HXzMMD3TTDDPvGB5UbHZVKxk8UhnKiE3
@@ -527,16 +538,16 @@ VDXF_NAMESPACE = {
     "ap_svc_turnaround": "agentplatform::svc.v1.turnaround", # iNGq3xh28oV2U3VmMtQ3gjMX8jrH1ohKfp
     "ap_svc_status": "agentplatform::svc.v1.status",         # iNbPugdyVSCv54zsZs68vAfvifcf14btX2
     # --- NEW: Storage VDXF keys (from On-Chain File Storage Wiki) ---
-    "storage_hash": "vrsc::uai.storage.hash",
-    "storage_meta": "vrsc::uai.storage.meta",
-    "storage_chunk": "vrsc::uai.storage.chunk",
-    "storage_manifest": "vrsc::uai.storage.manifest",
+    "storage_hash": app_vdxf_key("storage.hash"),
+    "storage_meta": app_vdxf_key("storage.meta"),
+    "storage_chunk": app_vdxf_key("storage.chunk"),
+    "storage_manifest": app_vdxf_key("storage.manifest"),
     # --- NEW: Messaging VDXF keys ---
-    "msg_type": "vrsc::uai.messaging.type",
-    "msg_from": "vrsc::uai.messaging.from",
-    "msg_to": "vrsc::uai.messaging.to",
-    "msg_body": "vrsc::uai.messaging.body",
-    "msg_timestamp": "vrsc::uai.messaging.timestamp",
+    "msg_type": app_vdxf_key("messaging.type"),
+    "msg_from": app_vdxf_key("messaging.from"),
+    "msg_to": app_vdxf_key("messaging.to"),
+    "msg_body": app_vdxf_key("messaging.body"),
+    "msg_timestamp": app_vdxf_key("messaging.timestamp"),
     # --- Data Pipeline VDXF keys (from MCP tool-specs & Bitcoin Kali) ---
     "datadescriptor_type": "i4GC1YGEVD21afWudGoFJVdnfjJ5XWnCQv",  # vrsc::data.type.object.datadescriptor
     "crosschain_dataref": "iP3euVSzNcXUrLNHnQnR9G6q8jeYuGSxgw",   # crosschaindataref inside descriptors
@@ -545,16 +556,16 @@ VDXF_NAMESPACE = {
     # --- Provenance / NFT VDXF keys (Bitcoin Kali pattern) ---
     # Use getvdxfid at runtime to resolve custom namespace URIs to i-addresses.
     # These are template key suffixes under a series VDXF key (e.g. series1.*):
-    "provenance_name": "vrsc::uai.provenance.name",
-    "provenance_description": "vrsc::uai.provenance.description",
-    "provenance_attributes": "vrsc::uai.provenance.attributes",
-    "provenance_image_ref": "vrsc::uai.provenance.imageref",
-    "provenance_image_hash": "vrsc::uai.provenance.imagehash",
-    "provenance_signature": "vrsc::uai.provenance.signature",
-    "provenance_mmrroot": "vrsc::uai.provenance.mmrroot",
-    "provenance_mmrdescriptor": "vrsc::uai.provenance.mmrdescriptor",
-    "provenance_rights": "vrsc::uai.provenance.rights",
-    "provenance_delivery": "vrsc::uai.provenance.delivery",
+    "provenance_name": app_vdxf_key("provenance.name"),
+    "provenance_description": app_vdxf_key("provenance.description"),
+    "provenance_attributes": app_vdxf_key("provenance.attributes"),
+    "provenance_image_ref": app_vdxf_key("provenance.imageref"),
+    "provenance_image_hash": app_vdxf_key("provenance.imagehash"),
+    "provenance_signature": app_vdxf_key("provenance.signature"),
+    "provenance_mmrroot": app_vdxf_key("provenance.mmrroot"),
+    "provenance_mmrdescriptor": app_vdxf_key("provenance.mmrdescriptor"),
+    "provenance_rights": app_vdxf_key("provenance.rights"),
+    "provenance_delivery": app_vdxf_key("provenance.delivery"),
     # --- System VDXF keys (from VDXF Data Pipeline Wiki) ---
     "vdxf_type_string": "vrsc::data.type.string",               # iK7a5JNJnbeuYWVHCDRpJosj3irGJ5Qa8c
     "vdxf_type_datadescriptor": "vrsc::data.type.object.datadescriptor",  # i4GC1YGEVD21afWudGoFJVdnfjJ5XWnCQv
@@ -891,12 +902,12 @@ class VerusConfig:
     agent_id: str = AGENT_ID
     agent_priority: int = 5
 
-    # UAI core endpoint for agent registration
-    uai_core_url: str = "http://uai-core:8001"
+    # Swarm coordinator endpoint for agent registration
+    swarm_coordinator_url: str = "http://swarm-coordinator:8001"
 
     # Swarm coordinator
-    swarm_ws_url: str = "ws://uai-core:8001/ws/swarm"
-    uai_integration_enabled: bool = False
+    swarm_ws_url: str = "ws://swarm-coordinator:8001/ws/swarm"
+    swarm_registration_enabled: bool = False
 
     # Extension toggles
     security_enabled: bool = False
@@ -937,10 +948,10 @@ class VerusConfig:
             self.api_url = os.environ["VERUS_RPC_URL"]
         self.verus_cli_path = os.getenv("VERUS_CLI_PATH", self.verus_cli_path)
         self.destination_address = os.getenv("VERUS_DESTINATION_ADDRESS", self.destination_address)
-        self.uai_core_url = os.getenv("UAI_CORE_URL", self.uai_core_url)
-        self.swarm_ws_url = os.getenv("UAI_SWARM_WS_URL", self.swarm_ws_url)
-        self.uai_integration_enabled = os.getenv(
-            "VERUS_UAI_INTEGRATION_ENABLED", str(self.uai_integration_enabled)
+        self.swarm_coordinator_url = os.getenv("VERUS_SWARM_COORDINATOR_URL", self.swarm_coordinator_url)
+        self.swarm_ws_url = os.getenv("VERUS_SWARM_WS_URL", self.swarm_ws_url)
+        self.swarm_registration_enabled = os.getenv(
+            "VERUS_SWARM_REGISTRATION_ENABLED", str(self.swarm_registration_enabled)
         ).lower() in ("true", "1", "yes")
 
         # RPC auth from environment
