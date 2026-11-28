@@ -36,9 +36,9 @@ The design presented here uses a **three-layer architecture**:
 
 | Layer | Location | Purpose |
 |-------|----------|---------|
-| **Layer 1: Data Substrate** | On-chain ( UAI-Tensor PBaaS) | Store all consensus inputs — weight vectors, stakes, neuron registry — as signed VDXF data in VerusID contentmultimaps |
+| **Layer 1: Data Substrate** | On-chain (ExampleTensor PBaaS) | Store all consensus inputs — weight vectors, stakes, neuron registry — as signed VDXF data in VerusID contentmultimaps |
 | **Layer 2: Consensus Computation** | Off-chain (multi-party orchestrators) | Run Yuma Consensus math — deterministic algorithm over on-chain inputs — producing emission vectors |
-| **Layer 3: Settlement** | On-chain ( UAI-Tensor PBaaS) | Execute emission payments via multisig `sendcurrency`, publish results for auditability |
+| **Layer 3: Settlement** | On-chain (ExampleTensor PBaaS) | Execute emission payments via multisig `sendcurrency`, publish results for auditability |
 
 The critical insight: because Layer 2 runs a **deterministic algorithm** over **publicly visible Layer 1 inputs**, **anyone can independently verify** the results. This makes the off-chain computation trust-minimized — not trustless, but auditable to a degree that exceeds Bittensor's on-chain approach (where verifying Yuma requires running a full Substrate node and understanding Rust pallet internals).
 
@@ -258,7 +258,7 @@ Each validator submits their weight vector by updating their SubID's contentmult
 
 ```bash
 # Validator "alice" in subnet "llm-inference" submits weights for epoch 42
-verus -chain= UAI-Tensor updateidentity '{
+verus -chain=ExampleTensor updateidentity '{
   "name": "alice.llm-inference",
   "contentmultimap": {
     "vt::weights.vector": [{
@@ -291,10 +291,10 @@ Stake amounts are visible on-chain through standard balance queries:
 
 ```bash
 # Get VT balance of validator alice
-verus -chain= UAI-Tensor getaddressbalance '{"addresses":["alice.llm-inference@"]}'
+verus -chain=ExampleTensor getaddressbalance '{"addresses":["alice.llm-inference@"]}'
 
 # Get subnet alpha (LLM) balance
-verus -chain= UAI-Tensor getaddressbalance '{"addresses":["alice.llm-inference@"],"currencynames":true}'
+verus -chain=ExampleTensor getaddressbalance '{"addresses":["alice.llm-inference@"],"currencynames":true}'
 ```
 
 For delegated stake (stakers who sent alpha tokens to a validator), the orchestrator tracks delegation via:
@@ -303,7 +303,7 @@ For delegated stake (stakers who sent alpha tokens to a validator), the orchestr
 
 ```bash
 # Staker "bob" records delegation to validator "alice"
-verus -chain= UAI-Tensor updateidentity '{
+verus -chain=ExampleTensor updateidentity '{
   "name": "bob.llm-inference",
   "contentmultimap": {
     "vt::stake.delegation": [{
@@ -326,7 +326,7 @@ Every miner and validator is a SubID under the subnet namespace:
 
 ```bash
 # List all registered neurons in a subnet
-verus -chain= UAI-Tensor listidentities '{"launchstate":"active","parent":"llm-inference@"}'
+verus -chain=ExampleTensor listidentities '{"launchstate":"active","parent":"llm-inference@"}'
 ```
 
 Each SubID stores:
@@ -341,7 +341,7 @@ Each SubID stores:
 Subnet hyperparameters are stored on the namespace identity itself:
 
 ```bash
-verus -chain= UAI-Tensor getidentity "llm-inference@"
+verus -chain=ExampleTensor getidentity "llm-inference@"
 # contentmultimap includes:
 # vt::subnet.tempo         = "360"      (blocks per epoch)
 # vt::subnet.immunity      = "4096"     (blocks before deregistration eligible)
@@ -375,7 +375,7 @@ verus -chain= UAI-Tensor getidentity "llm-inference@"
 ### 6.1 The Orchestrator
 
 The consensus orchestrator is a Python service that:
-1. Monitors block heights on the  UAI-Tensor chain
+1. Monitors block heights on the ExampleTensor chain
 2. At each tempo boundary, collects all inputs from Layer 1
 3. Runs the deterministic Yuma Consensus algorithm
 4. Produces emission vectors
@@ -476,7 +476,7 @@ If two orchestrators compute different input hashes from the same block range, o
 After computing emissions, the orchestrator publishes the full results on-chain:
 
 ```bash
-verus -chain= UAI-Tensor updateidentity '{
+verus -chain=ExampleTensor updateidentity '{
   "name": "orchestrator.llm-inference",
   "contentmultimap": {
     "vt::epoch.results": [{
@@ -508,7 +508,7 @@ Payments are executed via `sendcurrency` from the subnet treasury (controlled by
 
 ```bash
 # Miner emissions (batch payment)
-verus -chain= UAI-Tensor sendcurrency "consensus.llm-inference@" '[
+verus -chain=ExampleTensor sendcurrency "consensus.llm-inference@" '[
   {"address": "miner101.llm-inference@", "currency": "LLM", "amount": 12.5},
   {"address": "miner102.llm-inference@", "currency": "LLM", "amount": 18.3},
   {"address": "miner103.llm-inference@", "currency": "LLM", "amount": 6.1},
@@ -518,14 +518,14 @@ verus -chain= UAI-Tensor sendcurrency "consensus.llm-inference@" '[
 ]'
 
 # Validator emissions
-verus -chain= UAI-Tensor sendcurrency "consensus.llm-inference@" '[
+verus -chain=ExampleTensor sendcurrency "consensus.llm-inference@" '[
   {"address": "alice.llm-inference@", "currency": "LLM", "amount": 9.2},
   {"address": "charlie.llm-inference@", "currency": "LLM", "amount": 14.1},
   {"address": "diana.llm-inference@", "currency": "LLM", "amount": 11.8}
 ]'
 
 # Subnet owner emission
-verus -chain= UAI-Tensor sendcurrency "consensus.llm-inference@" '[
+verus -chain=ExampleTensor sendcurrency "consensus.llm-inference@" '[
   {"address": "llm-inference@", "currency": "LLM", "amount": 32.49}
 ]'
 ```
@@ -536,10 +536,10 @@ Every `sendcurrency` transaction is on-chain and verifiable:
 
 ```bash
 # Anyone can see all payments from the consensus identity
-verus -chain= UAI-Tensor getaddresstxids '{"addresses":["consensus.llm-inference@"]}'
+verus -chain=ExampleTensor getaddresstxids '{"addresses":["consensus.llm-inference@"]}'
 
 # Verify specific payment
-verus -chain= UAI-Tensor getrawtransaction "txid" 1
+verus -chain=ExampleTensor getrawtransaction "txid" 1
 ```
 
 ### 7.4 Tagged Payments for Epoch Tracking
@@ -547,7 +547,7 @@ verus -chain= UAI-Tensor getrawtransaction "txid" 1
 Using VDXF tags (`vdxftag`), each emission payment can be tagged with the epoch number for tracking:
 
 ```bash
-verus -chain= UAI-Tensor sendcurrency "consensus.llm-inference@" '[{
+verus -chain=ExampleTensor sendcurrency "consensus.llm-inference@" '[{
   "address": "miner101.llm-inference@",
   "currency": "LLM",
   "amount": 12.5,
@@ -576,7 +576,7 @@ The subnet's emission treasury is controlled by a multisig VerusID requiring agr
 
 ```bash
 # Create multisig consensus identity (2-of-3)
-verus -chain= UAI-Tensor registeridentity '{
+verus -chain=ExampleTensor registeridentity '{
   "name": "consensus.llm-inference",
   "parent": "llm-inference",
   "primaryaddresses": ["AliceRAddr", "BobRAddr", "CarolRAddr"],
@@ -676,19 +676,19 @@ More orchestrators = more redundancy, but also more coordination overhead. The 3
 
 ## 9. Emission Distribution on Verus
 
-### 9.1 Emission Source:  UAI-Tensor Block Rewards
+### 9.1 Emission Source: ExampleTensor Block Rewards
 
-The  UAI-Tensor PBaaS chain produces block rewards (VT tokens) on its own schedule:
+The ExampleTensor PBaaS chain produces block rewards (VT tokens) on its own schedule:
 
 ```
- UAI-Tensor chain parameters:
+ExampleTensor chain parameters:
   Block time:     60 seconds
   Block reward:   5 VT (halving every ~2 years / 1,051,200 blocks)
   Max supply:     21,000,000 VT
   Consensus:      Verus Proof of Power (50% PoW via VerusHash 2.2 / 50% PoS)
 ```
 
-Block rewards are earned by PoW miners and PoS stakers on the  UAI-Tensor chain itself. These are **not** ML miners — they are blockchain miners who secure the chain. The ML incentive layer sits above this.
+Block rewards are earned by PoW miners and PoS stakers on the ExampleTensor chain itself. These are **not** ML miners — they are blockchain miners who secure the chain. The ML incentive layer sits above this.
 
 ### 9.2 Subnet Emission Pool
 
@@ -747,7 +747,7 @@ The orchestrator monitors this by querying `getcurrencystate` for each subnet's 
 
 ```
 Step 0: BLOCK PRODUCED
-   UAI-Tensor block mined → 5 VT created
+  ExampleTensor block mined → 5 VT created
   2.5 VT to block producer, 2.5 VT to emission pool
 
 Step 1: SUBNET SHARE COMPUTATION (per epoch)
@@ -792,7 +792,7 @@ Step 7: ON-CHAIN RECORD
 
 ### 9.5 Verus Advantages in Emission Distribution
 
-| Feature | Bittensor |  UAI-Tensor |
+| Feature | Bittensor | ExampleTensor |
 |---------|-----------|-------------|
 | **MEV on staking** | AMM transactions vulnerable to sandwich attacks | MEV-free simultaneous settlement in Verus basket AMMs |
 | **Payment transparency** | Emissions computed in opaque pallet | All emission payments are standard `sendcurrency` transactions |
@@ -807,7 +807,7 @@ Step 7: ON-CHAIN RECORD
 
 ### 10.1 Namespace
 
-All keys are under the `vt` ( UAI-Tensor) namespace, registered as a VerusID on the  UAI-Tensor chain. The full qualified name format is `vt::key.name`.
+All keys are under the `vt` (ExampleTensor) namespace, registered as a VerusID on the ExampleTensor chain. The full qualified name format is `vt::key.name`.
 
 ### 10.2 Key Categories
 
@@ -1161,7 +1161,7 @@ class EpochAuditor:
     to verify that the orchestrator computed emissions correctly.
     """
 
-    def __init__(self, chain=" UAI-Tensor"):
+    def __init__(self, chain="ExampleTensor"):
         self.cli = VerusCLI(chain=chain)
         self.yuma = YumaConsensus(SubnetConfig())
 
@@ -1310,9 +1310,9 @@ Block 158401 ─────── EPOCH 43 BEGINS ─────────�
 
 ### 12.2 Timing Considerations
 
-| Parameter | Bittensor |  UAI-Tensor | Notes |
+| Parameter | Bittensor | ExampleTensor | Notes |
 |-----------|-----------|-------------|-------|
-| Block time | 12 seconds | 60 seconds |  UAI-Tensor blocks are 5x slower |
+| Block time | 12 seconds | 60 seconds | ExampleTensor blocks are 5x slower |
 | Tempo | 360 blocks = 72 minutes | 360 blocks = 360 minutes (6 hours) | Same block count, longer wall-clock |
 | Weight submission window | ~30 blocks = 6 minutes | ~80 blocks = 80 minutes | Proportionally longer |
 | Settlement time | 1 block = 12 seconds | ~20 blocks = 20 minutes | Allow time for multisig agreement |
@@ -1428,7 +1428,7 @@ This creates a permanent, verifiable audit trail — far more transparent than B
 
 ### 14.1 Side-by-Side Analysis
 
-| Dimension | Bittensor (On-Chain) |  UAI-Tensor (Off-Chain + On-Chain Verification) |
+| Dimension | Bittensor (On-Chain) | ExampleTensor (Off-Chain + On-Chain Verification) |
 |-----------|---------------------|------------------------------------------------|
 | **Where computation runs** | Substrate pallet (Rust, WASM) | Python/Node.js on orchestrator servers |
 | **Computation cost** | Consumed block space; limits subnet count | Zero on-chain cost; unlimited computation |
@@ -1445,11 +1445,11 @@ This creates a permanent, verifiable audit trail — far more transparent than B
 
 ### 14.2 When On-Chain Is Better
 
-On-chain consensus has one clear advantage: **atomicity**. In Bittensor, weight submission, consensus computation, and emission payment all happen in the same block production pipeline. There's no window where inputs are collected but payments haven't been made. In  UAI-Tensor, there's a settlement delay between input collection and payment execution.
+On-chain consensus has one clear advantage: **atomicity**. In Bittensor, weight submission, consensus computation, and emission payment all happen in the same block production pipeline. There's no window where inputs are collected but payments haven't been made. In ExampleTensor, there's a settlement delay between input collection and payment execution.
 
 However, this atomicity is less important than it appears:
 - Bittensor already has a tempo delay (72 minutes between epochs)
--  UAI-Tensor's settlement adds ~20 minutes to a 6-hour epoch — negligible
+- ExampleTensor's settlement adds ~20 minutes to a 6-hour epoch — negligible
 - The settlement delay actually provides a verification window before payments
 
 ### 14.3 When Off-Chain Is Better
@@ -1481,7 +1481,7 @@ Off-chain consensus is superior in every other dimension:
 
 ### 15.2 Front-Running Prevention (Advanced)
 
-Bittensor has a front-running problem: validators can see others' weight submissions and adjust their own.  UAI-Tensor can solve this with a commit-reveal scheme using Verus z-addresses:
+Bittensor has a front-running problem: validators can see others' weight submissions and adjust their own. ExampleTensor can solve this with a commit-reveal scheme using Verus z-addresses:
 
 ```
 Phase 1 — COMMIT (blocks 158300-158380):
@@ -1546,7 +1546,7 @@ The MVP for Yuma Consensus on Verus requires:
 
 ```
 Phase 1: Core (weeks 1-8)
-  ├── Register vt:: VDXF keys on  UAI-Tensor testnet
+  ├── Register vt:: VDXF keys on ExampleTensor testnet
   ├── Build YumaConsensus Python class (the algorithm)
   ├── Build input collection (read weights/stakes from chain)
   ├── Build single orchestrator (collect → compute → pay)
@@ -1583,9 +1583,9 @@ Phase 4: Production Readiness (weeks 20-26)
 | Component | Technology | Rationale |
 |-----------|-----------|-----------|
 | Algorithm | Python + NumPy | Matches Bittensor's research ecosystem; NumPy for efficient matrix ops |
-| Orchestrator | Python asyncio | Async RPC calls to  UAI-Tensor daemon |
+| Orchestrator | Python asyncio | Async RPC calls to ExampleTensor daemon |
 | Chain interaction | `verus` CLI / JSON-RPC | Direct daemon communication |
-| SDK | Python package (` UAI-Tensor`) | Distribute as pip-installable package |
+| SDK | Python package (`ExampleTensor`) | Distribute as pip-installable package |
 | Auditor | Python | Same algorithm as orchestrator for bit-exact comparison |
 | Explorer | TypeScript + React | Web dashboard leveraging verus-typescript-primitives |
 | Weight encoding | JSON in VDXF DataDescriptor | Human-readable, parseable, versioned |
@@ -1622,22 +1622,22 @@ Phase 4: Production Readiness (weeks 20-26)
 ```bash
 # === SUBNET CREATION ===
 # Register subnet namespace identity
-verus -chain= UAI-Tensor registernamecommitment "llm-inference" "ROwnerAddr"
+verus -chain=ExampleTensor registernamecommitment "llm-inference" "ROwnerAddr"
 # (wait 1 block)
-verus -chain= UAI-Tensor registeridentity '{"txid":"...","namereservation":{...},"identity":{...}}'
+verus -chain=ExampleTensor registeridentity '{"txid":"...","namereservation":{...},"identity":{...}}'
 
 # Define subnet alpha token (centralized, orchestrator-controlled)
-verus -chain= UAI-Tensor definecurrency '{
+verus -chain=ExampleTensor definecurrency '{
   "name": "LLM",
   "options": 32,
   "proofprotocol": 2
 }'
 
 # Define subnet AMM pool (two-reserve basket for VT ↔ LLM price discovery)
-verus -chain= UAI-Tensor definecurrency '{
+verus -chain=ExampleTensor definecurrency '{
   "name": "LLMPool",
   "options": 33,
-  "currencies": [" UAI-Tensor", "LLM"],
+  "currencies": ["ExampleTensor", "LLM"],
   "weights": [0.5, 0.5],
   "initialsupply": 10000,
   "conversions": [1, 1]
@@ -1645,34 +1645,34 @@ verus -chain= UAI-Tensor definecurrency '{
 
 # === NEURON REGISTRATION ===
 # Register miner SubID
-verus -chain= UAI-Tensor registernamecommitment "miner101" "RMinerAddr" "llm-inference"
-verus -chain= UAI-Tensor registeridentity '{"name":"miner101","parent":"llm-inference",...}'
+verus -chain=ExampleTensor registernamecommitment "miner101" "RMinerAddr" "llm-inference"
+verus -chain=ExampleTensor registeridentity '{"name":"miner101","parent":"llm-inference",...}'
 
 # === WEIGHT SUBMISSION ===
-verus -chain= UAI-Tensor updateidentity '{"name":"alice.llm-inference","contentmultimap":{"vt::weights.vector":[...]}}'
+verus -chain=ExampleTensor updateidentity '{"name":"alice.llm-inference","contentmultimap":{"vt::weights.vector":[...]}}'
 
 # === ORCHESTRATOR SETUP ===
 # Create multisig consensus identity
-verus -chain= UAI-Tensor updateidentity '{
+verus -chain=ExampleTensor updateidentity '{
   "name": "consensus.llm-inference",
   "primaryaddresses": ["AliceRAddr", "BobRAddr", "CarolRAddr"],
   "minimumsignatures": 2
 }'
 
 # === EMISSION PAYMENTS ===
-verus -chain= UAI-Tensor sendcurrency "consensus.llm-inference@" '[
+verus -chain=ExampleTensor sendcurrency "consensus.llm-inference@" '[
   {"address":"miner101.llm-inference@","currency":"LLM","amount":12.5}
 ]'
 
 # === STAKING (buy LLM alpha via the AMM pool) ===
-verus -chain= UAI-Tensor sendcurrency "*" '[{
-  "address":"alice.llm-inference@","currency":" UAI-Tensor","via":"LLMPool","convertto":"LLM","amount":100
+verus -chain=ExampleTensor sendcurrency "*" '[{
+  "address":"alice.llm-inference@","currency":"ExampleTensor","via":"LLMPool","convertto":"LLM","amount":100
 }]'
 
 # === AUDITING ===
-verus -chain= UAI-Tensor getidentitycontent "orchestrator.llm-inference@" heightstart heightend
-verus -chain= UAI-Tensor getidentitycontent "alice.llm-inference@" heightstart heightend
-verus -chain= UAI-Tensor getaddressbalance '{"addresses":["consensus.llm-inference@"]}'
+verus -chain=ExampleTensor getidentitycontent "orchestrator.llm-inference@" heightstart heightend
+verus -chain=ExampleTensor getidentitycontent "alice.llm-inference@" heightstart heightend
+verus -chain=ExampleTensor getaddressbalance '{"addresses":["consensus.llm-inference@"]}'
 ```
 
 ---

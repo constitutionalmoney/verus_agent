@@ -34,7 +34,7 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote, urlencode, urlparse
 
-from verus_agent.config import VERUS_MOBILE_WALLET_CAPABILITIES
+from verus_agent.config import APP_NAMESPACE, VERUS_MOBILE_WALLET_CAPABILITIES, app_vdxf_key
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 # VDXF / namespace constants
 # ---------------------------------------------------------------------------
 VDXF_LOGIN_CONSENT = "vrsc::system.identity.loginconsent.request"
-VDXF_AGENT_PRODUCT = "vrsc::uai.product.name"
+VDXF_AGENT_PRODUCT = app_vdxf_key("product.name")
 
 # Verus Mobile deep-link scheme
 VRSC_URI_SCHEME = "vrsc"
@@ -309,7 +309,7 @@ class VerusMobileHelper:
         Parameters
         ----------
         product_identity : str
-            The product's VerusID (e.g., ``UAICodeHelper@``).
+            The product's VerusID (e.g., ``DemoCodeHelper@``).
         tier : str
             License tier (basic / professional / enterprise).
         price : float, optional
@@ -328,7 +328,7 @@ class VerusMobileHelper:
 
         # Structured memo embedding product + tier info
         memo_payload = json.dumps({
-            "uai_purchase": True,
+            f"{APP_NAMESPACE}_purchase": True,
             "product": product_identity,
             "tier": tier,
             "ts": int(time.time()),
@@ -339,7 +339,7 @@ class VerusMobileHelper:
             destination=product_identity,
             amount=price,
             currency=currency,
-            label=f"UAI Agent: {product_identity}",
+            label=f"Agent: {product_identity}",
             message=f"License purchase — tier: {tier}",
             memo=memo_payload,
         )
@@ -376,7 +376,7 @@ class VerusMobileHelper:
         Parameters
         ----------
         license_identity : str
-            The license SubID (e.g., ``buyer123.UAICodeHelper@``).
+            The license SubID (e.g., ``buyer123.DemoCodeHelper@``).
         activation_code : str
             Optional one-time activation code. Auto-generated if empty.
         """
@@ -389,7 +389,7 @@ class VerusMobileHelper:
 
         code = activation_code or secrets.token_hex(8)
         payload = {
-            "uai_activate": True,
+            f"{APP_NAMESPACE}_activate": True,
             "license": license_identity,
             "code": code,
             "ts": int(time.time()),
@@ -440,7 +440,7 @@ class VerusMobileHelper:
         token = access_token or secrets.token_urlsafe(32)
 
         payload = {
-            "uai_model_access": True,
+            f"{APP_NAMESPACE}_model_access": True,
             "model": model_identity,
             "buyer": buyer_identity,
             "token": token,

@@ -29,36 +29,37 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from verus_agent.cli_wrapper import VerusCLI, VerusError
+from verus_agent.config import APP_NAMESPACE, app_vdxf_key
 from verus_agent.verusid import VerusIDManager
 
 logger = logging.getLogger("verus_agent.marketplace")
 
 # ---------------------------------------------------------------------------
-# VDXF keys for the marketplace  (vrsc::uai.product.*)
+# VDXF keys for the marketplace  (vrsc::verusagent.product.*)
 # ---------------------------------------------------------------------------
 
-VDXF_PRODUCT_NAME = "vrsc::uai.product.name"
-VDXF_PRODUCT_DESC = "vrsc::uai.product.description"
-VDXF_PRODUCT_TIER = "vrsc::uai.product.tier"
-VDXF_PRODUCT_PRICE_VRSC = "vrsc::uai.product.price.vrsc"
-VDXF_PRODUCT_PRICE_MONTHLY = "vrsc::uai.product.price.monthly"
-VDXF_PRODUCT_MODEL_HASH = "vrsc::uai.product.model.hash"
-VDXF_PRODUCT_CAPABILITIES = "vrsc::uai.product.capabilities"
-VDXF_PRODUCT_SLA_UPTIME = "vrsc::uai.product.sla.uptime"
-VDXF_PRODUCT_API_DOCS = "vrsc::uai.product.api.docs.ref"
-VDXF_PRODUCT_ACCESS_KEY = "vrsc::uai.product.access.key.encrypted"
-VDXF_PRODUCT_VERSION = "vrsc::uai.product.version"
-VDXF_PRODUCT_CREATED = "vrsc::uai.product.created"
-VDXF_PRODUCT_PRICING_MODEL = "vrsc::uai.product.pricing.model"
-VDXF_PRODUCT_PRICE = "vrsc::uai.product.price"
-VDXF_PRODUCT_OWNER = "vrsc::uai.product.owner"
-VDXF_PRODUCT_LICENSE_TERMS = "vrsc::uai.product.license.terms"
+VDXF_PRODUCT_NAME = app_vdxf_key("product.name")
+VDXF_PRODUCT_DESC = app_vdxf_key("product.description")
+VDXF_PRODUCT_TIER = app_vdxf_key("product.tier")
+VDXF_PRODUCT_PRICE_VRSC = app_vdxf_key("product.price.vrsc")
+VDXF_PRODUCT_PRICE_MONTHLY = app_vdxf_key("product.price.monthly")
+VDXF_PRODUCT_MODEL_HASH = app_vdxf_key("product.model.hash")
+VDXF_PRODUCT_CAPABILITIES = app_vdxf_key("product.capabilities")
+VDXF_PRODUCT_SLA_UPTIME = app_vdxf_key("product.sla.uptime")
+VDXF_PRODUCT_API_DOCS = app_vdxf_key("product.api.docs.ref")
+VDXF_PRODUCT_ACCESS_KEY = app_vdxf_key("product.access.key.encrypted")
+VDXF_PRODUCT_VERSION = app_vdxf_key("product.version")
+VDXF_PRODUCT_CREATED = app_vdxf_key("product.created")
+VDXF_PRODUCT_PRICING_MODEL = app_vdxf_key("product.pricing.model")
+VDXF_PRODUCT_PRICE = app_vdxf_key("product.price")
+VDXF_PRODUCT_OWNER = app_vdxf_key("product.owner")
+VDXF_PRODUCT_LICENSE_TERMS = app_vdxf_key("product.license.terms")
 
-VDXF_LICENSE_OWNER = "vrsc::uai.license.owner"
-VDXF_LICENSE_TIER = "vrsc::uai.license.tier"
-VDXF_LICENSE_EXPIRY = "vrsc::uai.license.expiry"
-VDXF_LICENSE_RATE_LIMIT = "vrsc::uai.license.ratelimit"
-VDXF_LICENSE_USAGE = "vrsc::uai.license.usage"
+VDXF_LICENSE_OWNER = app_vdxf_key("license.owner")
+VDXF_LICENSE_TIER = app_vdxf_key("license.tier")
+VDXF_LICENSE_EXPIRY = app_vdxf_key("license.expiry")
+VDXF_LICENSE_RATE_LIMIT = app_vdxf_key("license.ratelimit")
+VDXF_LICENSE_USAGE = app_vdxf_key("license.usage")
 
 
 class PricingModel(str, Enum):
@@ -87,7 +88,7 @@ class LicenseTier(str, Enum):
 @dataclass
 class AgentProduct:
     """A monetizable agent product registered on-chain."""
-    product_identity: str           # VerusID name (e.g. "UAICodeAgent@")
+    product_identity: str           # VerusID name (e.g. "DemoCodeAgent@")
     name: str
     description: str
     pricing_model: PricingModel
@@ -109,7 +110,7 @@ class AgentProduct:
 @dataclass
 class AgentLicense:
     """A license granting access to a specific agent product."""
-    license_identity: str           # SubID (e.g. "buyer1.UAICodeAgent@")
+    license_identity: str           # SubID (e.g. "buyer1.DemoCodeAgent@")
     product_identity: str
     owner_identity: str             # Buyer VerusID
     tier: Any  # may be LicenseTier or raw string (tests supply arbitrary values)
@@ -149,7 +150,7 @@ class MarketplaceResult:
 
 class VerusAgentMarketplace:
     """
-    Decentralized marketplace for monetizing UAI specialized agents via VerusID.
+    Decentralized marketplace for monetizing specialized agents via VerusID.
 
     Product Flow:
       1. Seller registers an agent product (VerusID with product metadata)
@@ -172,7 +173,7 @@ class VerusAgentMarketplace:
 
         # Register a product
         result = await marketplace.register_product(
-            product_name="UAICodeAgent",
+            product_name="DemoCodeAgent",
             display_name="Code Assistant Pro",
             pricing_model=PricingModel.SUBSCRIPTION,
             price_vrsc=50.0,
@@ -181,14 +182,14 @@ class VerusAgentMarketplace:
 
         # Issue a license
         license = await marketplace.issue_license(
-            product_identity="UAICodeAgent@",
+            product_identity="DemoCodeAgent@",
             buyer_identity="BuyerUser@",
             tier=LicenseTier.PRO,
             duration_days=30,
         )
 
         # Verify a license
-        is_valid = await marketplace.verify_license("buyer1.UAICodeAgent@")
+        is_valid = await marketplace.verify_license("buyer1.DemoCodeAgent@")
     """
 
     def __init__(
@@ -441,7 +442,7 @@ class VerusAgentMarketplace:
         """
         Issue a license as a SubID under the product VerusID.
 
-        The license SubID (e.g., ``buyer1.UAICodeAgent@``) stores:
+        The license SubID (e.g., ``buyer1.DemoCodeAgent@``) stores:
           - Owner reference, tier, expiry, rate limits
           - Optionally: encrypted access credentials (Sapling z-address encrypted)
         """
@@ -715,7 +716,7 @@ class VerusAgentMarketplace:
           2. Verify the identity is active and not revoked
           3. Validate license expiry and tier
 
-        This enables agents running on a UAI PBaaS chain to verify
+        This enables agents running on a PBaaS chain to verify
         licenses issued on Verus mainnet, and vice versa.
 
         Parameters
@@ -724,7 +725,7 @@ class VerusAgentMarketplace:
             The license VerusID (e.g., ``"buyer1.CodeAgent@"``).
         source_chain : str
             The chain where the license was originally issued
-            (e.g., ``"VRSC"`` for mainnet, ``"UAI"`` for PBaaS chain).
+            (e.g., ``"VRSC"`` for mainnet, ``"ExampleChain"`` for PBaaS chain).
         """
         if not self.enabled:
             return None
@@ -836,7 +837,7 @@ class VerusAgentMarketplace:
         Parameters
         ----------
         product_identity : str
-            The product VerusID (e.g. ``"UAITranslator@"``).
+            The product VerusID (e.g. ``"DemoTranslator@"``).
         amount : float
             Amount to invoice.
         currency : str
@@ -928,14 +929,14 @@ class VerusAgentMarketplace:
 
     async def discover_products(
         self,
-        prefix: str = "uai.",
+        prefix: str = f"{APP_NAMESPACE}.",
         limit: int = 50,
     ) -> List[AgentProduct]:
         """
         Discover agent products registered on-chain.
 
         Uses ``listidentities`` to find identities whose
-        contentmultimap contains ``vrsc::uai.product.name``, the marker
+        contentmultimap contains ``vrsc::verusagent.product.name``, the marker
         key for agent products.
 
         Parameters

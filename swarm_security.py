@@ -1,5 +1,5 @@
 """
-VerusID Swarm Security Module — Optional Security Layer for UAI Swarm Intelligence
+VerusID Swarm Security Module — Optional Security Layer for agent swarms
 
 Provides blockchain-backed agent authentication, authorization, revocation,
 and Verus Vault timelock protection as an **optional** security layer.
@@ -34,24 +34,25 @@ from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock
 
 from verus_agent.cli_wrapper import VerusCLI, VerusError
+from verus_agent.config import app_vdxf_key
 from verus_agent.verusid import VerusIDManager, VerusIdentity
 
 logger = logging.getLogger("verus_agent.swarm_security")
 
 # ---------------------------------------------------------------------------
-# VDXF keys for swarm security (vrsc::uai.* namespace — from Issue #9 §2.4)
+# VDXF keys for swarm security (vrsc::verusagent.* namespace — from Issue #9 §2.4)
 # ---------------------------------------------------------------------------
 
-VDXF_AGENT_ROLE = "vrsc::uai.agent.role"
-VDXF_AGENT_PERMISSIONS = "vrsc::uai.agent.permissions"
-VDXF_AGENT_VERSION = "vrsc::uai.agent.version"
-VDXF_AGENT_MODEL_HASH = "vrsc::uai.agent.model.hash"
-VDXF_AGENT_CONFIG_ENC = "vrsc::uai.agent.config.encrypted"
-VDXF_AGENT_ENDPOINT = "vrsc::uai.agent.endpoint"
-VDXF_AGENT_HEALTH = "vrsc::uai.agent.health.lastseen"
-VDXF_SWARM_MEMBERSHIP = "vrsc::uai.swarm.membership"
-VDXF_LICENSE_TIER = "vrsc::uai.license.tier"
-VDXF_LICENSE_EXPIRY = "vrsc::uai.license.expiry"
+VDXF_AGENT_ROLE = app_vdxf_key("agent.role")
+VDXF_AGENT_PERMISSIONS = app_vdxf_key("agent.permissions")
+VDXF_AGENT_VERSION = app_vdxf_key("agent.version")
+VDXF_AGENT_MODEL_HASH = app_vdxf_key("agent.model.hash")
+VDXF_AGENT_CONFIG_ENC = app_vdxf_key("agent.config.encrypted")
+VDXF_AGENT_ENDPOINT = app_vdxf_key("agent.endpoint")
+VDXF_AGENT_HEALTH = app_vdxf_key("agent.health.lastseen")
+VDXF_SWARM_MEMBERSHIP = app_vdxf_key("swarm.membership")
+VDXF_LICENSE_TIER = app_vdxf_key("license.tier")
+VDXF_LICENSE_EXPIRY = app_vdxf_key("license.expiry")
 
 
 class AgentPermission(str, Enum):
@@ -132,7 +133,7 @@ class SecurityAuditEntry:
 
 class VerusSwarmSecurity:
     """
-    Optional VerusID-based security layer for UAI Swarm Intelligence.
+    Optional VerusID-based security layer for agent swarms.
 
     When enabled, provides:
       - Agent identity registration (VerusID subIDs under swarm controller)
@@ -155,7 +156,7 @@ class VerusSwarmSecurity:
         security = VerusSwarmSecurity(
             cli=cli,
             identity_manager=id_mgr,
-            controller_identity="UAISwarmController@",
+            controller_identity="DemoSwarmController@",
             security_level=SecurityLevel.ENFORCED,
         )
 
@@ -167,10 +168,10 @@ class VerusSwarmSecurity:
         )
 
         # Verify an agent before allowing it to process a task
-        is_ok = await security.verify_agent("CodeAgent.UAISwarmController@")
+        is_ok = await security.verify_agent("CodeAgent.DemoSwarmController@")
 
         # Revoke a compromised agent
-        await security.revoke_agent("CodeAgent.UAISwarmController@")
+        await security.revoke_agent("CodeAgent.DemoSwarmController@")
     """
 
     def __init__(

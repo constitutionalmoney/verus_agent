@@ -47,6 +47,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from verus_agent.cli_wrapper import VerusCLI, VerusError
+from verus_agent.config import app_vdxf_key
 
 logger = logging.getLogger("verus_agent.storage")
 
@@ -69,10 +70,10 @@ COST_PER_CHUNK_UPDATE = 6.5   # VRSCTEST via Method 1 (updateidentity + data wra
 COST_PER_CHUNK_SEND = 10.3    # VRSCTEST via Method 2 (sendcurrency to z-addr)
 
 # VDXF keys for storage
-VDXF_STORAGE_HASH = "vrsc::uai.storage.hash"
-VDXF_STORAGE_META = "vrsc::uai.storage.meta"
-VDXF_STORAGE_CHUNK = "vrsc::uai.storage.chunk"
-VDXF_STORAGE_MANIFEST = "vrsc::uai.storage.manifest"
+VDXF_STORAGE_HASH = app_vdxf_key("storage.hash")
+VDXF_STORAGE_META = app_vdxf_key("storage.meta")
+VDXF_STORAGE_CHUNK = app_vdxf_key("storage.chunk")
+VDXF_STORAGE_MANIFEST = app_vdxf_key("storage.manifest")
 
 
 class StorageMethod:
@@ -164,7 +165,7 @@ class VerusStorageManager:
         result = await storage.store_file_data_wrapper(
             identity_name="MyAgent@",
             file_path="/tmp/model.onnx",
-            vdxf_key="vrsc::uai.storage.chunk",
+            vdxf_key="vrsc::verusagent.storage.chunk",
         )
 
         # Method 3: Raw multimap (for small data <5KB)

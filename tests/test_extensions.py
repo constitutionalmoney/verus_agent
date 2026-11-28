@@ -120,7 +120,7 @@ class TestSwarmSecurity:
         sec = VerusSwarmSecurity(
             mock_cli, mock_id_mgr,
             security_level=SecurityLevel.ENFORCED,
-            controller_identity="UAISwarm@",
+            controller_identity="DemoSwarm@",
         )
 
         mock_id_mgr.create_identity = AsyncMock(return_value=_mock_identity_result())
@@ -139,12 +139,12 @@ class TestSwarmSecurity:
         sec = VerusSwarmSecurity(
             mock_cli, mock_id_mgr,
             security_level=SecurityLevel.VERIFY_ONLY,
-            controller_identity="UAISwarm@",
+            controller_identity="DemoSwarm@",
         )
 
         mm = {
-            "vrsc::uai.agent.role": [{"": "worker"}],
-            "vrsc::uai.agent.permissions": [{"": "read,execute"}],
+            "vrsc::verusagent.agent.role": [{"": "worker"}],
+            "vrsc::verusagent.agent.permissions": [{"": "read,execute"}],
         }
         mock_id_mgr.get_identity = AsyncMock(
             return_value=_mock_identity("worker_1", active=True, content_multimap=mm)
@@ -161,7 +161,7 @@ class TestSwarmSecurity:
         sec = VerusSwarmSecurity(
             mock_cli, mock_id_mgr,
             security_level=SecurityLevel.ENFORCED,
-            controller_identity="UAISwarm@",
+            controller_identity="DemoSwarm@",
         )
 
         mock_id_mgr.get_identity = AsyncMock(
@@ -176,7 +176,7 @@ class TestSwarmSecurity:
         sec = VerusSwarmSecurity(
             mock_cli, mock_id_mgr,
             security_level=SecurityLevel.ENFORCED,
-            controller_identity="UAISwarm@",
+            controller_identity="DemoSwarm@",
         )
 
         mock_id_mgr.revoke_identity = AsyncMock(return_value=_mock_identity_result())
@@ -227,7 +227,7 @@ class TestMarketplace:
         mock_id_mgr.create_identity = AsyncMock(return_value=_mock_identity_result())
 
         result = await mp.register_product(
-            name="UAIAnalytics",
+            name="DemoAnalytics",
             description="Real-time analytics agent",
             tier="pro",
             price_vrsc=50.0,
@@ -242,7 +242,7 @@ class TestMarketplace:
         mock_id_mgr.create_identity = AsyncMock(return_value=_mock_identity_result())
 
         result = await mp.issue_license(
-            product_identity="UAIAnalytics@",
+            product_identity="DemoAnalytics@",
             buyer_identity="BuyerCorp@",
             tier="starter",
             duration_days=30,
@@ -254,9 +254,9 @@ class TestMarketplace:
         mp = VerusAgentMarketplace(mock_cli, mock_id_mgr, enabled=True)
 
         mm = {
-            "vrsc::uai.license.tier": [{"": "pro"}],
-            "vrsc::uai.license.expiry": [{"": (datetime.now() + timedelta(days=30)).isoformat()}],
-            "vrsc::uai.license.owner": [{"": "BuyerCorp@"}],
+            "vrsc::verusagent.license.tier": [{"": "pro"}],
+            "vrsc::verusagent.license.expiry": [{"": (datetime.now() + timedelta(days=30)).isoformat()}],
+            "vrsc::verusagent.license.owner": [{"": "BuyerCorp@"}],
         }
         mock_id_mgr.get_identity = AsyncMock(
             return_value=_mock_identity("license_abc", active=True, content_multimap=mm)
@@ -271,9 +271,9 @@ class TestMarketplace:
         mp = VerusAgentMarketplace(mock_cli, mock_id_mgr, enabled=True)
 
         mm = {
-            "vrsc::uai.license.tier": [{"": "starter"}],
-            "vrsc::uai.license.expiry": [{"": (datetime.now() - timedelta(days=1)).isoformat()}],
-            "vrsc::uai.license.owner": [{"": "ExpiredBuyer@"}],
+            "vrsc::verusagent.license.tier": [{"": "starter"}],
+            "vrsc::verusagent.license.expiry": [{"": (datetime.now() - timedelta(days=1)).isoformat()}],
+            "vrsc::verusagent.license.owner": [{"": "ExpiredBuyer@"}],
         }
         mock_id_mgr.get_identity = AsyncMock(
             return_value=_mock_identity("expired_lic", active=True, content_multimap=mm)
@@ -336,16 +336,16 @@ class TestIPProtection:
             mock_id_mgr.update_identity = AsyncMock(return_value=_mock_identity_result())
 
             result = await ip.register_model(
-                model_name="UAICode7B",
+                model_name="DemoCode7B",
                 model_file_path=tmp_path,
                 architecture="llama-7b",
-                owner_identity="UAICluster@",
+                owner_identity="DemoCluster@",
                 version="1.0.0",
                 quantization="q4_k_m",
             )
 
             assert result.success is True
-            assert result.model_identity == "UAICode7B@"
+            assert result.model_identity == "DemoCode7B@"
             assert result.data["model_hash"]  # Non-empty SHA-256
             assert result.data["provenance_signed"] is True
             mock_id_mgr.create_identity.assert_called_once()
@@ -366,9 +366,9 @@ class TestIPProtection:
 
         try:
             mm = {
-                "vrsc::uai.model.hash": [{"": expected_hash}],
-                "vrsc::uai.model.owner": [{"": "Owner@"}],
-                "vrsc::uai.model.name": [{"": "TestModel"}],
+                "vrsc::verusagent.model.hash": [{"": expected_hash}],
+                "vrsc::verusagent.model.owner": [{"": "Owner@"}],
+                "vrsc::verusagent.model.name": [{"": "TestModel"}],
             }
             mock_id_mgr.get_identity = AsyncMock(
                 return_value=_mock_identity("TestModel", content_multimap=mm)
@@ -391,7 +391,7 @@ class TestIPProtection:
 
         try:
             mm = {
-                "vrsc::uai.model.hash": [{"": "0000000000000000000000000000000000000000000000000000000000000000"}],
+                "vrsc::verusagent.model.hash": [{"": "0000000000000000000000000000000000000000000000000000000000000000"}],
             }
             mock_id_mgr.get_identity = AsyncMock(
                 return_value=_mock_identity("Tampered", content_multimap=mm)
@@ -408,7 +408,7 @@ class TestIPProtection:
         mock_id_mgr.update_identity = AsyncMock(return_value=_mock_identity_result())
 
         result = await ip.register_storage_reference(
-            model_identity="UAICode7B@",
+            model_identity="DemoCode7B@",
             url="ipfs://QmXyz123abc",
             backend=StorageBackend.IPFS,
             data_hash="abc123",
@@ -421,7 +421,7 @@ class TestIPProtection:
         mock_id_mgr.update_identity = AsyncMock(return_value=_mock_identity_result())
 
         result = await ip.store_encrypted_key(
-            model_identity="UAICode7B@",
+            model_identity="DemoCode7B@",
             encrypted_key_b64="base64EncodedEncryptedKey==",
         )
         assert result.success is True
@@ -431,22 +431,22 @@ class TestIPProtection:
         ip = VerusIPProtection(mock_cli, mock_id_mgr, enabled=True)
 
         mm = {
-            "vrsc::uai.model.name": [{"": "UAICode7B"}],
-            "vrsc::uai.model.version": [{"": "1.0.0"}],
-            "vrsc::uai.model.hash": [{"": "abc123hash"}],
-            "vrsc::uai.model.arch": [{"": "llama-7b"}],
-            "vrsc::uai.model.license": [{"": "proprietary"}],
-            "vrsc::uai.model.owner": [{"": "UAICluster@"}],
-            "vrsc::uai.model.size": [{"": "4000000000"}],
-            "vrsc::uai.model.quantization": [{"": "q4_k_m"}],
+            "vrsc::verusagent.model.name": [{"": "DemoCode7B"}],
+            "vrsc::verusagent.model.version": [{"": "1.0.0"}],
+            "vrsc::verusagent.model.hash": [{"": "abc123hash"}],
+            "vrsc::verusagent.model.arch": [{"": "llama-7b"}],
+            "vrsc::verusagent.model.license": [{"": "proprietary"}],
+            "vrsc::verusagent.model.owner": [{"": "DemoCluster@"}],
+            "vrsc::verusagent.model.size": [{"": "4000000000"}],
+            "vrsc::verusagent.model.quantization": [{"": "q4_k_m"}],
         }
         mock_id_mgr.get_identity = AsyncMock(
-            return_value=_mock_identity("UAICode7B", content_multimap=mm)
+            return_value=_mock_identity("DemoCode7B", content_multimap=mm)
         )
 
-        info = await ip.get_model_info("UAICode7B@")
+        info = await ip.get_model_info("DemoCode7B@")
         assert info is not None
-        assert info.name == "UAICode7B"
+        assert info.name == "DemoCode7B"
         assert info.architecture == "llama-7b"
         assert info.size_bytes == 4000000000
         assert info.license_type == ModelLicenseType.PROPRIETARY
@@ -457,7 +457,7 @@ class TestIPProtection:
         mock_id_mgr.update_identity = AsyncMock(return_value=_mock_identity_result())
 
         result = await ip.register_watermark(
-            model_identity="UAICode7B@",
+            model_identity="DemoCode7B@",
             buyer_identity="Buyer123@",
             watermark_hash="wm_hash_abc",
         )
@@ -631,7 +631,7 @@ class TestMarketplaceInvoiceDiscovery:
     async def test_create_invoice_success(self, mock_cli, mock_id_mgr):
         mp = VerusAgentMarketplace(mock_cli, mock_id_mgr, enabled=True)
         result = await mp.create_invoice(
-            product_identity="UAITranslator@",
+            product_identity="DemoTranslator@",
             amount=5.0,
             currency="VRSCTEST",
             buyer_identity="Alice@",
@@ -663,15 +663,15 @@ class TestMarketplaceInvoiceDiscovery:
     async def test_discover_products_filters(self, mock_cli, mock_id_mgr):
         """Products without the VDXF marker key should be filtered out."""
         mock_cli.listidentities = AsyncMock(return_value=[
-            {"identity": {"name": "uai.translator", "contentmultimap": {
-                "vrsc::uai.product.name": [{"": "UAI Translator"}],
+            {"identity": {"name": "verusagent.translator", "contentmultimap": {
+                "vrsc::verusagent.product.name": [{"": "Demo Translator"}],
             }}},
             {"identity": {"name": "randomid", "contentmultimap": {}}},
         ])
         mp = VerusAgentMarketplace(mock_cli, mock_id_mgr, enabled=True)
         products = await mp.discover_products()
         assert len(products) == 1
-        assert products[0].name == "UAI Translator"
+        assert products[0].name == "Demo Translator"
 
     @pytest.mark.asyncio
     async def test_search_products(self, mock_cli, mock_id_mgr):
@@ -730,7 +730,7 @@ class TestReputationSystem:
 
         result = await rep.attest(
             attestor="Alice@",
-            target="UAITranslator@",
+            target="DemoTranslator@",
             rating=85,
             category=AttestationCategory.QUALITY,
             comment="Great output quality",
@@ -814,7 +814,7 @@ class TestReputationSystem:
 
 
 class TestPBaaSChain:
-    """Tests for define_uai_pbaas_chain in defi.py."""
+    """Tests for define_pbaas_chain in defi.py."""
 
     @pytest.fixture
     def mock_cli(self):
@@ -829,8 +829,8 @@ class TestPBaaSChain:
 
     @pytest.mark.asyncio
     async def test_define_pbaas_chain_defaults(self, defi, mock_cli):
-        result = await defi.define_uai_pbaas_chain(
-            chain_name="UAITestChain",
+        result = await defi.define_pbaas_chain(
+            chain_name="DemoTestChain",
             controller_identity="Controller@",
         )
         assert result.success is True
@@ -839,7 +839,7 @@ class TestPBaaSChain:
         call_args = mock_cli.execute.call_args
         assert call_args[0][0] == "definecurrency"
         defn = json.loads(call_args[0][1])
-        assert defn["name"] == "UAITestChain"
+        assert defn["name"] == "DemoTestChain"
         # Options: 256 (PBAAS) + 16384 (ID_ISSUANCE) + 32768 (ID_REFERRALS)
         assert defn["options"] == 256 + 16384 + 32768
         assert defn["idregistrationfees"] == 10.0
@@ -847,7 +847,7 @@ class TestPBaaSChain:
 
     @pytest.mark.asyncio
     async def test_define_pbaas_chain_custom_fees(self, defi, mock_cli):
-        result = await defi.define_uai_pbaas_chain(
+        result = await defi.define_pbaas_chain(
             chain_name="CustomChain",
             controller_identity="Admin@",
             id_registration_fees=25.0,
@@ -863,9 +863,9 @@ class TestPBaaSChain:
 
     @pytest.mark.asyncio
     async def test_get_pbaas_chain_info(self, defi, mock_cli):
-        mock_cli.execute = AsyncMock(return_value={"result": {"name": "UAITestChain", "currencyid": "iXYZ"}})
-        result = await defi.get_pbaas_chain_info("UAITestChain")
-        assert result["name"] == "UAITestChain"
+        mock_cli.execute = AsyncMock(return_value={"result": {"name": "DemoTestChain", "currencyid": "iXYZ"}})
+        result = await defi.get_pbaas_chain_info("DemoTestChain")
+        assert result["name"] == "DemoTestChain"
 
 
 class TestCrossChainLicense:
@@ -893,15 +893,15 @@ class TestCrossChainLicense:
                     "name": "buyer.Agent",
                     "flags": 0,
                     "contentmultimap": {
-                        "vrsc::uai.license.tier": [{"": "professional"}],
-                        "vrsc::uai.license.expiry": [{"": "2099-12-31T00:00:00"}],
+                        "vrsc::verusagent.license.tier": [{"": "professional"}],
+                        "vrsc::verusagent.license.expiry": [{"": "2099-12-31T00:00:00"}],
                     },
                 },
             },
         })
 
         lic = await marketplace.verify_license_cross_chain(
-            "buyer.Agent@", source_chain="UAIChain",
+            "buyer.Agent@", source_chain="DemoChain",
         )
         assert lic is not None
         assert lic.valid is True
@@ -1105,12 +1105,12 @@ class TestMobileWallet:
 
     def test_purchase_link(self, helper):
         result = helper.generate_purchase_link(
-            product_identity="UAICodeHelper@",
+            product_identity="DemoCodeHelper@",
             tier="professional",
             price=50.0,
         )
         assert result.success is True
-        assert "UAICodeHelper" in result.uri
+        assert "DemoCodeHelper" in result.uri
         assert result.data["tier"] == "professional"
         assert result.data["price"] == 50.0
 
@@ -1120,10 +1120,10 @@ class TestMobileWallet:
 
     def test_license_activation(self, helper):
         result = helper.generate_license_activation_link(
-            license_identity="buyer.UAICode@",
+            license_identity="buyer.DemoCode@",
         )
         assert result.success is True
-        assert "buyer.UAICode" in result.uri
+        assert "buyer.DemoCode" in result.uri
         assert len(result.data["activation_code"]) == 16  # 8 bytes hex
 
     def test_model_access_qr(self, helper):
@@ -1134,7 +1134,7 @@ class TestMobileWallet:
         )
         assert result.success is True
         payload = json.loads(result.qr_data)
-        assert payload["uai_model_access"] is True
+        assert payload["verusagent_model_access"] is True
         assert payload["model"] == "MyModel@"
         assert payload["endpoint"] == "https://api.example.com/v1/infer"
 

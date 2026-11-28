@@ -6,7 +6,6 @@
 > current official release before live work. Source facts here may be historical.
 
 > **Date**: January 2026 (Revised March 2026)
-> **Prepared for**: UAI-e-Gold Project — Agent Swarm Integration
 > **Version**: Verus Protocol v1.2.14-2 (Latest CRITICAL/MANDATORY Upgrade)
 > **Report Version**: 3.1 — Updated with Wiki Update findings + verus-connect analysis (webhook/redirect VDXF keys, web wallet extension API, drop-in login SDK)
 
@@ -39,8 +38,8 @@
 23. [Hidden & Undocumented Features](#23-hidden--undocumented-features)
 24. [v1.2.14-2 Critical Release Update](#24-v1214-2-critical-release-update)
 25. [Verus Mobile Wallet Architecture](#25-verus-mobile-wallet-architecture)
-26. [Mobile Wallet Modification Guide (UAI-e-Gold Fork)](#26-mobile-wallet-modification-guide-uai-e-gold-fork)
-27. [verus_agent — UAI Neural Swarm Specialist](#27-verus_agent--uai-neural-swarm-specialist)
+26. [Mobile Wallet Modification Guide (Application Fork)](#26-mobile-wallet-modification-guide-application-fork)
+27. [verus_agent — Swarm Specialist](#27-verus_agent--swarm-specialist)
 28. [Key Resources & Links](#28-key-resources--links)
 29. [Wiki Update Findings (March 2026)](#29-wiki-update-findings-march-2026)
 30. [verus-connect — Drop-in Login SDK (March 2026)](#30-verus-connect--drop-in-login-sdk-march-2026)
@@ -1822,7 +1821,7 @@ Discovered via C++ source code audit (not in `help` output):
 - **Bridgekeeper improvements**: More accurate fee calculation, enhanced reliability
 - **`fundrawtransaction` improvements**: Better mobile wallet support (preparation for Verus Mobile and Valu wallet releases)
 
-### 24.3 Impact on UAI-e-Gold
+### 24.3 Implications for agent integration
 The `fundrawtransaction` improvements directly affect mobile wallet development:
 1. Verus Mobile calls `fundrawtransaction` via VrpcProvider
 2. All conversion/cross-chain preflights use `fundRawTransaction`
@@ -1866,7 +1865,7 @@ createUnfundedCurrencyTransfer (@bitgo/utxo-lib/smarttxs)
 
 ---
 
-## 26. Mobile Wallet Modification Guide (UAI-e-Gold Fork)
+## 26. Mobile Wallet Modification Guide (Application Fork)
 
 ### 26.1 Priority Tier 1 — Branding & Identity
 | File/Area | What to Modify |
@@ -1893,10 +1892,10 @@ createUnfundedCurrencyTransfer (@bitgo/utxo-lib/smarttxs)
 
 ---
 
-## 27. verus_agent — UAI Neural Swarm Specialist
+## 27. verus_agent — Swarm Specialist
 
 ### 27.1 Architecture Overview
-The `verus_agent` package (v0.4.0) is the **Verus Blockchain Specialist Agent** for the UAI Neural Swarm cluster. It integrates 10 sub-modules under a single orchestrator:
+The `verus_agent` package (v0.4.0) is the **Verus Blockchain Specialist Agent** for swarm integration. It integrates 10 sub-modules under a single orchestrator:
 
 ```
 VerusBlockchainAgent (agent.py — 1316 lines)
@@ -1944,7 +1943,7 @@ VerusBlockchainAgent (agent.py — 1316 lines)
 | `DEFAULT_TRADE_THRESHOLD` | `1.0003` (0.03% profit) |
 | `DEFAULT_SLEEP_SECONDS` | `80` |
 | `AGENT_CAPABILITIES` | 45 capability strings |
-| `VDXF_NAMESPACE` | ~40 `vrsc::uai.*` key mappings |
+| `VDXF_NAMESPACE` | ~40 `vrsc::verusagent.*` key mappings |
 
 ### 27.7 Dependencies
 | Required | Optional |
@@ -2213,4 +2212,4 @@ Returns `CMMRDescriptor` containing MMR root hash (signed by identity), all leaf
 
 *Report generated from deep analysis of the Verus Agent Wiki (80+ markdown files), VerusCoin C++ source code audit, verus_agent Python codebase review, and testnet verification. Every claim cross-referenced against source code and official documentation.*
 
-*Wiki research by Ari — verus_agent analysis by UAI Cluster Intelligence — Report compiled June 2026*
+*Wiki research by Ari — Report compiled June 2026*

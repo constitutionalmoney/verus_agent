@@ -477,7 +477,7 @@ class VerusLoginManager:
         return False
 
     # ------------------------------------------------------------------
-    # UAI Agent authentication
+    # Agent authentication
     # ------------------------------------------------------------------
 
     async def authenticate_agent(
@@ -487,7 +487,7 @@ class VerusLoginManager:
         message: str,
     ) -> LoginResult:
         """
-        Authenticate a UAI swarm agent via its VerusID.
+        Authenticate a swarm agent via its VerusID.
 
         Simplified flow for agent-to-agent auth (no challenge needed,
         just verify the signature on an agreed message).

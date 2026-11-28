@@ -19,7 +19,7 @@
 
 ## Execution gate
 
-- Default activation is read-only and UAI integration defaults off.
+- Default activation is read-only and swarm registration defaults off.
 - VRSCTEST is the only supported runtime network. Mainnet configuration is
   rejected. Never use Mainnet.
 - Do not use production infrastructure, production credentials, or real
@@ -81,7 +81,7 @@ prompts, test fixtures, reports, or artifacts.
   readback. Historical aggregation and `contentmultimapremove` are separate.
 - `sendcurrency` returns an operation ID. Success requires polling
   `z_getoperationstatus` to terminal success and extracting the txid.
-- UAI, MCP, marketplace, IP protection, and swarm security default off.
+- Swarm registration, MCP, marketplace, IP protection, and swarm security default off.
 - MCP requires patched Node.js 22.23.4+, 24.22.1+, or 26.12.1+ within those
   release lines, plus `npx`, only when explicitly enabled. Startup checks the
   selected Node version and rejects older, unknown-major and prerelease builds.

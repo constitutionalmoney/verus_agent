@@ -1,4 +1,4 @@
-# VerusID as LLM/SLM Container, Security Layer & Monetization Engine for UAI Cluster Intelligence
+# VerusID as LLM/SLM Container, Security Layer & Monetization Engine for Agent Clusters
 
 > **Archived proposal:** This is research/design material, not implemented
 > behavior, activation authority, current release guidance, or permission to
@@ -16,7 +16,7 @@
 This issue evaluates the feasibility and architecture for using **VerusID** and its **VDXF contentmultimap** system as:
 
 1. A container to store and sell access to LLM/SLM models and their artifacts  
-2. A security layer for UAI Swarm Intelligence agent authentication and authorization  
+2. A security layer for swarm agent authentication and authorization
 3. A monetization mechanism for selling specialized agents to the public  
 4. An IP protection framework for LLM/SLM intellectual property  
 
@@ -84,23 +84,23 @@ From source code analysis of `VerusCoin/VerusCoin`:
 
 ---
 
-## 2. VerusID as Security Layer for UAI Swarm Intelligence
+## 2. VerusID as Security Layer for Agent Swarms
 
 ### 2.1 Architecture: Identity-Based Agent Authentication
 
-Each UAI swarm agent gets assigned a VerusID, creating a **cryptographically verifiable identity** for every agent in the swarm:
+Each swarm agent gets assigned a VerusID, creating a **cryptographically verifiable identity** for every agent in the swarm:
 
 ```
-UAI Swarm Architecture with VerusID:
+Agent Swarm Architecture with VerusID:
 
 ┌──────────────────────────────────────────────────────────────────┐
-│                    UAI Cluster Intelligence                       │
+│                    Agent Cluster                                  │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐              │
 │  │ Agent Alpha  │  │ Agent Beta  │  │ Agent Gamma │   ...        │
 │  │ VerusID:     │  │ VerusID:    │  │ VerusID:    │              │
-│  │ UAIAlpha@    │  │ UAIBeta@    │  │ UAIGamma@   │              │
+│  │ DemoAlpha@   │  │ DemoBeta@   │  │ DemoGamma@  │              │
 │  │ ┌─────────┐ │  │ ┌─────────┐ │  │ ┌─────────┐ │              │
 │  │ │ contentmultimap          │ │  │ │ contentmultimap          │ │
 │  │ │ - role     │ │  │ │ - role     │ │  │ │ - role     │ │     │
@@ -112,7 +112,7 @@ UAI Swarm Architecture with VerusID:
 │                                                                  │
 │  ┌──────────────────────────────────────────────────────────┐    │
 │  │               Swarm Controller VerusID                    │    │
-│  │               UAISwarmController@                         │    │
+│  │               DemoSwarmController@                        │    │
 │  │  - Revocation authority over all agent IDs                │    │
 │  │  - Recovery authority for disaster recovery               │    │
 │  │  - Multisig: requires 2/3 admin signatures                │    │
@@ -122,7 +122,7 @@ UAI Swarm Architecture with VerusID:
 
 ### 2.2 Security Features Leveraged
 
-| Verus Feature | UAI Application |
+| Verus Feature | Agent Application |
 |--------------|-----------------|
 | **VerusID Revocation** | Instantly revoke compromised agent access — agent cannot sign or spend |
 | **VerusID Recovery** | Recover agent identity to new keys if private keys are compromised |
@@ -131,13 +131,13 @@ UAI Swarm Architecture with VerusID:
 | **VerusID Signatures** | Agents sign their outputs/decisions — creates unforgeable audit trail |
 | **VDXF Credentials** | `vrsc::identity.credential` — store encrypted API keys, access tokens, capabilities |
 | **z-address Privacy** | Agent-to-agent private communication channel via shielded transactions |
-| **LoginConsentRequest** | SSID-style authentication for external services accessing UAI agents |
+| **LoginConsentRequest** | SSID-style authentication for external services accessing agents |
 | **Encrypted contentmultimap** | `CDataDescriptor.WrapEncrypted()` using Sapling addresses — only authorized parties can decrypt agent configs |
 
 ### 2.3 Agent Authentication Flow
 
 ```
-External User                    UAI Gateway                   Agent VerusID
+External User                    Agent Gateway                   Agent VerusID
      │                               │                              │
      │── LoginConsentRequest ──────> │                              │
      │                               │── getidentity ─────────────>│
@@ -160,19 +160,19 @@ External User                    UAI Gateway                   Agent VerusID
 
 ### 2.4 VDXF Keys for Agent Security
 
-Define custom VDXF keys for the UAI namespace:
+Define custom VDXF keys for the application namespace:
 
 ```
-vrsc::uai.agent.role              → Agent role (researcher, coder, analyst, etc.)
-vrsc::uai.agent.permissions       → Capability bitmask or permission set
-vrsc::uai.agent.version           → Agent software version
-vrsc::uai.agent.model.hash        → SHA-256 of the model weights this agent uses
-vrsc::uai.agent.config.encrypted  → Encrypted agent configuration (Sapling-encrypted)
-vrsc::uai.agent.endpoint          → API endpoint URL for this agent
-vrsc::uai.agent.health.lastseen   → Timestamp of last health check
-vrsc::uai.swarm.membership        → Reference to swarm controller VerusID
-vrsc::uai.license.tier            → License tier (free/pro/enterprise)
-vrsc::uai.license.expiry          → License expiration block height or timestamp
+vrsc::verusagent.agent.role              → Agent role (researcher, coder, analyst, etc.)
+vrsc::verusagent.agent.permissions       → Capability bitmask or permission set
+vrsc::verusagent.agent.version           → Agent software version
+vrsc::verusagent.agent.model.hash        → SHA-256 of the model weights this agent uses
+vrsc::verusagent.agent.config.encrypted  → Encrypted agent configuration (Sapling-encrypted)
+vrsc::verusagent.agent.endpoint          → API endpoint URL for this agent
+vrsc::verusagent.agent.health.lastseen   → Timestamp of last health check
+vrsc::verusagent.swarm.membership        → Reference to swarm controller VerusID
+vrsc::verusagent.license.tier            → License tier (free/pro/enterprise)
+vrsc::verusagent.license.expiry          → License expiration block height or timestamp
 ```
 
 ---
@@ -181,26 +181,26 @@ vrsc::uai.license.expiry          → License expiration block height or timesta
 
 ### 3.1 Monetization Architecture
 
-VerusID enables a **decentralized, trustless marketplace** for selling access to specialized UAI agents:
+VerusID enables a **decentralized, trustless marketplace** for selling access to specialized agents:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                UAI Agent Marketplace (On-Chain)               │
+│                Agent Marketplace (On-Chain)                   │
 ├─────────────────────────────────────────────────────────────┤
 │                                                               │
-│  Agent Product VerusID: "UAICodeAgent@"                       │
+│  Agent Product VerusID: "DemoCodeAgent@"                      │
 │  ┌──────────────────────────────────────────────────────┐    │
 │  │ contentmultimap:                                      │    │
-│  │   vrsc::uai.product.name = "Code Assistant Pro"       │    │
-│  │   vrsc::uai.product.description = "..."               │    │
-│  │   vrsc::uai.product.tier = "enterprise"               │    │
-│  │   vrsc::uai.product.price.vrsc = 50                   │    │
-│  │   vrsc::uai.product.price.monthly = 200               │    │
-│  │   vrsc::uai.product.model.hash = 0xABCD...           │    │
-│  │   vrsc::uai.product.capabilities = [...]              │    │
-│  │   vrsc::uai.product.sla.uptime = 99.9                │    │
-│  │   vrsc::uai.product.api.docs.ref = CURLRef(...)      │    │
-│  │   vrsc::uai.product.access.key.encrypted = EncData   │    │
+│  │   vrsc::verusagent.product.name = "Code Assistant Pro"│    │
+│  │   vrsc::verusagent.product.description = "..."        │    │
+│  │   vrsc::verusagent.product.tier = "enterprise"        │    │
+│  │   vrsc::verusagent.product.price.vrsc = 50            │    │
+│  │   vrsc::verusagent.product.price.monthly = 200        │    │
+│  │   vrsc::verusagent.product.model.hash = 0xABCD...    │    │
+│  │   vrsc::verusagent.product.capabilities = [...]       │    │
+│  │   vrsc::verusagent.product.sla.uptime = 99.9         │    │
+│  │   vrsc::verusagent.product.api.docs.ref = CURLRef(...)│    │
+│  │   vrsc::verusagent.product.access.key.encrypted = EncData│    │
 │  └──────────────────────────────────────────────────────┘    │
 │                                                               │
 │  Buyer Workflow:                                              │
@@ -219,9 +219,9 @@ VerusID enables a **decentralized, trustless marketplace** for selling access to
 | Model | Implementation |
 |-------|---------------|
 | **One-time Purchase** | `makeoffer` / `takeoffer` — buyer receives a license VerusID (subID) with encrypted access keys. Transfer of VerusID = transfer of license |
-| **Subscription** | License VerusID has `vrsc::uai.license.expiry` set to a future block height. Agent checks expiry before granting access. Renewal = `updateidentity` to extend expiry |
+| **Subscription** | License VerusID has `vrsc::verusagent.license.expiry` set to a future block height. Agent checks expiry before granting access. Renewal = `updateidentity` to extend expiry |
 | **Pay-per-Use** | Agent verifies incoming payment (VRSC or basket currency) before each invocation. `VerusPayInvoice` for programmatic billing |
-| **Tiered Access** | `vrsc::uai.license.tier` in buyer's license VerusID determines rate limits, model quality, features. Upgrade = updateidentity |
+| **Tiered Access** | `vrsc::verusagent.license.tier` in buyer's license VerusID determines rate limits, model quality, features. Upgrade = updateidentity |
 | **Revenue Sharing** | Use Verus basket currencies — create a fractional currency backed by VRSC where agent operators hold reserves. Agent revenue flows to basket, holders earn proportionally |
 | **Staking Access** | User stakes VRSC on a specific VerusID; staking weight determines access tier. Verus Vault locks ensure commitment |
 
@@ -230,13 +230,13 @@ VerusID enables a **decentralized, trustless marketplace** for selling access to
 ```python
 # Seller: Register an agent product
 updateidentity '{
-    "name": "UAICodeAgent",
+    "name": "DemoCodeAgent",
     "contentmultimap": {
-        "vrsc::uai.product.name": "Code Assistant Pro v2",
-        "vrsc::uai.product.price.vrsc": "50",
-        "vrsc::uai.product.model.hash": "<sha256_of_model_weights>",
-        "vrsc::uai.product.capabilities": ["code_gen", "debug", "review", "refactor"],
-        "vrsc::uai.product.access.encrypted": "<sapling_encrypted_api_key>"
+        "vrsc::verusagent.product.name": "Code Assistant Pro v2",
+        "vrsc::verusagent.product.price.vrsc": "50",
+        "vrsc::verusagent.product.model.hash": "<sha256_of_model_weights>",
+        "vrsc::verusagent.product.capabilities": ["code_gen", "debug", "review", "refactor"],
+        "vrsc::verusagent.product.access.encrypted": "<sapling_encrypted_api_key>"
     }
 }'
 
@@ -244,7 +244,7 @@ updateidentity '{
 makeoffer '{
     "changeaddress": "<buyer_verusid>",
     "offer": { "currency": "VRSC", "amount": 50 },
-    "for": { "name": "buyer_license.UAICodeAgent", "parent": "<UAICodeAgent_id>" }
+    "for": { "name": "buyer_license.DemoCodeAgent", "parent": "<DemoCodeAgent_id>" }
 }'
 
 # Seller: Accept and create license subID for buyer
@@ -264,12 +264,12 @@ makeoffer '{
 
 ```python
 # Anyone can discover available agents:
-getidentitycontent '{"name": "UAICodeAgent@", "key": "vrsc::uai.product.name"}'
-getidentitycontent '{"name": "UAICodeAgent@", "key": "vrsc::uai.product.price.vrsc"}'
-getidentitycontent '{"name": "UAICodeAgent@", "key": "vrsc::uai.product.capabilities"}'
+getidentitycontent '{"name": "DemoCodeAgent@", "key": "vrsc::verusagent.product.name"}'
+getidentitycontent '{"name": "DemoCodeAgent@", "key": "vrsc::verusagent.product.price.vrsc"}'
+getidentitycontent '{"name": "DemoCodeAgent@", "key": "vrsc::verusagent.product.capabilities"}'
 
-# Or browse all UAI products via multimap key index:
-# All identities with vrsc::uai.product.* keys are discoverable
+# Or browse all agent products via multimap key index:
+# All identities with vrsc::verusagent.product.* keys are discoverable
 ```
 
 ---
@@ -287,24 +287,24 @@ Since full model weights cannot fit on-chain, the solution is a **hybrid archite
 │  ┌─ Model Identity VerusID ──────────────────────────┐  │
 │  │                                                    │  │
 │  │  contentmultimap:                                  │  │
-│  │    vrsc::uai.model.name     = "UAI-Code-7B"       │  │
-│  │    vrsc::uai.model.version  = "2.1.0"             │  │
-│  │    vrsc::uai.model.hash     = SHA256(weights)     │  │
-│  │    vrsc::uai.model.arch     = "llama-7b-lora"     │  │
-│  │    vrsc::uai.model.license  = "commercial"        │  │
-│  │    vrsc::uai.model.owner    = VerusID_of_creator  │  │
-│  │    vrsc::uai.model.sig      = [VerusID Signature] │  │
-│  │    vrsc::uai.model.created  = block_height        │  │
+│  │    vrsc::verusagent.model.name     = "Demo-Code-7B"│  │
+│  │    vrsc::verusagent.model.version  = "2.1.0"      │  │
+│  │    vrsc::verusagent.model.hash     = SHA256(weights)│  │
+│  │    vrsc::verusagent.model.arch     = "llama-7b-lora"│  │
+│  │    vrsc::verusagent.model.license  = "commercial" │  │
+│  │    vrsc::verusagent.model.owner    = VerusID_of_creator│  │
+│  │    vrsc::verusagent.model.sig      = [VerusID Signature]│  │
+│  │    vrsc::verusagent.model.created  = block_height │  │
 │  │                                                    │  │
 │  │  Encrypted Storage Keys (CDataDescriptor):         │  │
-│  │    vrsc::uai.model.storage.key.encrypted           │  │
+│  │    vrsc::verusagent.model.storage.key.encrypted    │  │
 │  │      → Sapling-encrypted AES-256 key               │  │
 │  │      → Only owner's z-address can decrypt           │  │
 │  │                                                    │  │
 │  │  Off-Chain References (CrossChainDataRef/CURLRef): │  │
-│  │    vrsc::uai.model.storage.primary                 │  │
+│  │    vrsc::verusagent.model.storage.primary          │  │
 │  │      → CURLRef("ipfs://Qm...")                     │  │
-│  │    vrsc::uai.model.storage.backup                  │  │
+│  │    vrsc::verusagent.model.storage.backup           │  │
 │  │      → CURLRef("arweave://tx/...")                  │  │
 │  │                                                    │  │
 │  └────────────────────────────────────────────────────┘  │
@@ -391,11 +391,11 @@ The Verus codebase provides multiple encryption mechanisms suitable for IP prote
 
 ---
 
-## 5. Verus Network Capabilities for UAI Integration
+## 5. Verus Network Capabilities for Agent Integration
 
 ### 5.1 Comprehensive Capability Matrix
 
-| Verus Capability | UAI Application | Integration Priority |
+| Verus Capability | Agent Application | Integration Priority |
 |-----------------|-----------------|---------------------|
 | **VerusID** | Agent identity, authentication, authorization | **Critical** |
 | **VDXF contentmultimap** | Agent config, model metadata, license terms, access keys | **Critical** |
@@ -403,29 +403,29 @@ The Verus codebase provides multiple encryption mechanisms suitable for IP prote
 | **VerusID Signatures** | Agent output verification, model provenance | **High** |
 | **VerusID Marketplace** | Agent license sale/transfer (makeoffer/takeoffer) | **High** |
 | **VRPC** | Programmatic blockchain interaction from agents | **Critical** |
-| **LoginConsentRequest** | User authentication to UAI services | **High** |
+| **LoginConsentRequest** | User authentication to agent services | **High** |
 | **VerusPay** | Payment processing for agent usage | **High** |
 | **Basket Currencies** | Revenue sharing, fractional ownership of agent pools | **Medium** |
-| **PBaaS** | Launch dedicated UAI chain for high-throughput agent operations | **Medium** |
+| **PBaaS** | Launch a dedicated application chain for high-throughput agent operations | **Medium** |
 | **Verus Vault** | Protect master keys with timelocks | **High** |
 | **Revocation/Recovery** | Emergency agent shutdown, key compromise response | **Critical** |
 | **z-addresses** | Private agent communication, encrypted key exchange | **High** |
-| **Cross-Chain Bridge** | UAI services accessible from Ethereum and other PBaaS chains | **Medium** |
+| **Cross-Chain Bridge** | agent services accessible from Ethereum and other PBaaS chains | **Medium** |
 | **CURLRef in contentmultimap** | Reference off-chain model storage (IPFS, Arweave) | **High** |
 | **CrossChainDataRef** | Reference data across Verus PBaaS chains | **Medium** |
 | **SubIDs** | Per-customer license identities under product VerusID | **High** |
-| **Currency Launches** | Create UAI utility token as PBaaS currency | **Medium** |
+| **Currency Launches** | Create an application utility token as PBaaS currency | **Medium** |
 | **Referral System** | Incentivize agent marketplace growth (20 VRSC per referral) | **Medium** |
 
-### 5.2 UAI-Specific PBaaS Chain Consideration
+### 5.2 Application-Specific PBaaS Chain Consideration
 
-For high-frequency agent operations, launching a **dedicated UAI PBaaS chain** provides:
+For high-frequency agent operations, launching a **dedicated application PBaaS chain** provides:
 
 - Lower identity costs (configurable, not fixed at 100 VRSC)
 - Higher throughput for agent state updates
 - Custom consensus parameters optimized for agent workloads
 - Still fully interoperable with Verus mainnet (provably connected)
-- Agents on UAI chain can interact with Verus DeFi via cross-chain bridge
+- Agents on the application chain can interact with Verus DeFi via cross-chain bridge
 - Custom fee structures for agent marketplace transactions
 
 ---
@@ -436,16 +436,16 @@ For high-frequency agent operations, launching a **dedicated UAI PBaaS chain** p
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
-│                    UAI Cluster Intelligence                      │
+│                    Agent Cluster                                 │
 │                                                                  │
 │  ┌───────────────── Verus Layer (On-Chain) ──────────────────┐  │
 │  │                                                            │  │
 │  │  VerusID Registry:                                         │  │
-│  │    UAICluster@          → Master swarm controller          │  │
-│  │    UAIMarketplace@      → Agent marketplace root           │  │
-│  │    CodeAgent.UAI@       → Product listing (subID)          │  │
-│  │    ResearchAgent.UAI@   → Product listing (subID)          │  │
-│  │    buyer1.CodeAgent.UAI@ → License (sub-subID)             │  │
+│  │    DemoCluster@          → Master swarm controller         │  │
+│  │    DemoMarketplace@      → Agent marketplace root          │  │
+│  │    CodeAgent.Example@       → Product listing (subID)      │  │
+│  │    ResearchAgent.Example@   → Product listing (subID)      │  │
+│  │    buyer1.CodeAgent.Example@ → License (sub-subID)         │  │
 │  │                                                            │  │
 │  │  On-Chain Data:                                            │  │
 │  │    Model hashes, signatures, license terms, encrypted      │  │
@@ -462,7 +462,7 @@ For high-frequency agent operations, launching a **dedicated UAI PBaaS chain** p
 │                              │                                    │
 │  ┌───────────────── Application Layer ───────────────────────┐  │
 │  │                                                            │  │
-│  │  UAI Agent Runtime:                                        │  │
+│  │  Agent Runtime:                                            │  │
 │  │    - Verifies caller license via VerusID                   │  │
 │  │    - Loads model from encrypted off-chain storage          │  │
 │  │    - Decrypts using key from VerusID contentmultimap       │  │
@@ -484,7 +484,7 @@ For high-frequency agent operations, launching a **dedicated UAI PBaaS chain** p
 ### 6.2 Implementation Tasks
 
 #### Phase 1: VerusID Agent Identity System (Weeks 1-3)
-- [ ] Define VDXF key namespace for UAI (`vrsc::uai.*`)
+- [ ] Define VDXF key namespace for the application (`vrsc::verusagent.*`)
 - [ ] Create master swarm controller VerusID
 - [ ] Implement agent VerusID registration on swarm join
 - [ ] Build VerusID-based agent authentication module
@@ -511,7 +511,7 @@ For high-frequency agent operations, launching a **dedicated UAI PBaaS chain** p
 #### Phase 4: Advanced Features (Weeks 11-14)
 - [ ] Implement per-buyer LoRA watermarking
 - [ ] Build basket currency for revenue sharing
-- [ ] Evaluate and prototype UAI PBaaS chain
+- [ ] Evaluate and prototype an application PBaaS chain
 - [ ] Implement cross-chain license verification
 - [ ] Build mobile wallet integration for marketplace (extends #8)
 - [ ] Create agent reputation system via VerusID attestations
@@ -553,8 +553,6 @@ For high-frequency agent operations, launching a **dedicated UAI PBaaS chain** p
 
 ## 9. References
 
-- **Issue #5:** [Verus Blockchain Specialist Agent](https://github.com/Pikkati/UAI_Cluster_Intelligence/issues/5)
-- **Issue #8:** [Verus Mobile Wallet Integration & v1.2.14-2](https://github.com/Pikkati/UAI_Cluster_Intelligence/issues/8)
 - **VerusID Documentation:** https://docs.verus.io/verusid/
 - **VDXF Specification:** https://docs.verus.io/vdxf/
 - **VerusID Marketplace:** https://docs.verus.io/verusid/#marketplace

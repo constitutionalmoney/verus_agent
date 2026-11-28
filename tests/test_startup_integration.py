@@ -54,9 +54,9 @@ async def test_initialize_registers_extension_capabilities_from_env(monkeypatch)
 
 @pytest.mark.asyncio
 @pytest.mark.integration
-async def test_start_skips_swarm_registration_when_uai_disabled(monkeypatch):
-    """When UAI is disabled, startup should not attempt swarm registration."""
-    monkeypatch.setenv("VERUS_UAI_INTEGRATION_ENABLED", "false")
+async def test_start_skips_swarm_registration_when_registration_disabled(monkeypatch):
+    """When registration is disabled, startup should not attempt swarm registration."""
+    monkeypatch.setenv("VERUS_SWARM_REGISTRATION_ENABLED", "false")
     monkeypatch.setattr(VerusCLI, "initialize", AsyncMock(return_value=None))
 
     agent = VerusBlockchainAgent(VerusConfig())

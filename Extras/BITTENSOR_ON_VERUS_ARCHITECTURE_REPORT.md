@@ -13,7 +13,7 @@
 2. [Bittensor Architecture Deconstruction](#2-bittensor-architecture-deconstruction)
 3. [Verus Primitives Available for Reconstruction](#3-verus-primitives-available-for-reconstruction)
 4. [Component-by-Component Mapping](#4-component-by-component-mapping)
-5. [PBaaS Chain Design — " UAI-Tensor"](#5-pbaas-chain-design-- UAI-Tensor)
+5. [PBaaS Chain Design — "ExampleTensor"](#5-pbaas-chain-design--exampletensor)
 6. [Subnet Equivalent Architecture](#6-subnet-equivalent-architecture)
 7. [Yuma Consensus Equivalent on Verus](#7-yuma-consensus-equivalent-on-verus)
 8. [Incentive Mechanism Design](#8-incentive-mechanism-design)
@@ -177,12 +177,12 @@ Every Tempo (~360 blocks):
 
 ## 4. Component-by-Component Mapping
 
-### 4.1 Subtensor → PBaaS Chain " UAI-Tensor"
+### 4.1 Subtensor → PBaaS Chain "ExampleTensor"
 
-| Subtensor Component |  UAI-Tensor Equivalent |
+| Subtensor Component | ExampleTensor Equivalent |
 |---------------------|----------------------|
 | Substrate blockchain | PBaaS chain on Verus (options: 264) |
-| TAO token |  UAI-Tensor native coin (VT) |
+| TAO token | ExampleTensor native coin (VT) |
 | Account system | VerusID system (every participant gets an ID) |
 | Balance tracking | UTXO-based (native to PBaaS chain) |
 | Transaction processing | 60s blocks, 75-800 TPS |
@@ -192,7 +192,7 @@ Every Tempo (~360 blocks):
 **Launch command:**
 ```bash
 verus definecurrency '{
-  "name": " UAI-Tensor",
+  "name": "ExampleTensor",
   "options": 264,
   "currencies": ["VRSC"],
   "conversions": [1],
@@ -211,7 +211,7 @@ verus definecurrency '{
 Each Bittensor subnet becomes a **centralized token** (the alpha equivalent, minted by the orchestrator) + a **two-reserve basket currency** (the AMM pool for price discovery) + a **namespace identity** for participant registration:
 
 ```
- UAI-Tensor (PBaaS chain)
+ExampleTensor (PBaaS chain)
 ├── VT (native coin — equivalent to TAO)
 │
 ├── Subnet "LLM-Inference":
@@ -249,17 +249,17 @@ Each Bittensor subnet becomes a **centralized token** (the alpha equivalent, min
 **Subnet token launch (two steps per subnet):**
 ```bash
 # Step A: Create the subnet emission token (centralized, orchestrator-controlled)
-verus -chain= UAI-Tensor definecurrency '{
+verus -chain=ExampleTensor definecurrency '{
   "name": "LLM",
   "options": 32,
   "proofprotocol": 2
 }'
 
 # Step B: Create the AMM pool (two-reserve basket for price discovery)
-verus -chain= UAI-Tensor definecurrency '{
+verus -chain=ExampleTensor definecurrency '{
   "name": "LLMPool",
   "options": 33,
-  "currencies": [" UAI-Tensor", "LLM"],
+  "currencies": ["ExampleTensor", "LLM"],
   "weights": [0.5, 0.5],
   "initialsupply": 10000,
   "conversions": [1, 1]
@@ -272,7 +272,7 @@ Each registered miner or validator in a subnet gets a **SubID** under the subnet
 
 ```bash
 # Register a miner in the LLM subnet
-verus -chain= UAI-Tensor registeridentity '{
+verus -chain=ExampleTensor registeridentity '{
   "txid": "...",
   "namereservation": {...},
   "identity": {
@@ -308,7 +308,7 @@ Validators store their miner scores on-chain via `updateidentity`:
 
 ```bash
 # Validator submits weights for the current tempo
-verus -chain= UAI-Tensor updateidentity '{
+verus -chain=ExampleTensor updateidentity '{
   "name": "validator001.llm-inference",
   "contentmultimap": {
     "vt::weights.epoch": [{"data": "42"}],
@@ -334,13 +334,13 @@ The weight vectors are stored on-chain and can be retrieved by the off-chain con
 
 ---
 
-## 5. PBaaS Chain Design — " UAI-Tensor"
+## 5. PBaaS Chain Design — "ExampleTensor"
 
 ### 5.1 Chain Parameters
 
 | Parameter | Value | Rationale |
 |-----------|-------|-----------|
-| Name |  UAI-Tensor | Brand identity |
+| Name | ExampleTensor | Brand identity |
 | Options | 264 (PBAAS + TOKEN) | Full independent blockchain |
 | Block time | 60s (inherited from Verus) | Good balance for epoch timing |
 | Block reward era | 1 VT/block initially, halving every ~2 years | Match Bittensor's emission schedule |
@@ -353,13 +353,13 @@ The weight vectors are stored on-chain and can be retrieved by the off-chain con
 
 ### 5.2 Reward Structure
 
-Bittensor emits ~1 TAO per block (12s blocks), effectively ~5 TAO per minute.  UAI-Tensor with 60s blocks would need to emit proportionally:
+Bittensor emits ~1 TAO per block (12s blocks), effectively ~5 TAO per minute. ExampleTensor with 60s blocks would need to emit proportionally:
 
 ```
 Bittensor: ~1 TAO/block × 5 blocks/min = 5 TAO/min
             = 7,200 TAO/day
 
- UAI-Tensor: ~5 VT/block × 1 block/min = 5 VT/min
+ExampleTensor: ~5 VT/block × 1 block/min = 5 VT/min
              = 7,200 VT/day (same rate)
 
 Max supply parity: 21M tokens
@@ -385,21 +385,21 @@ The key insight: a Bittensor subnet is three things combined:
 
 ```
 Step 1: Create subnet namespace identity
-  └── verus -chain= UAI-Tensor registernamecommitment "llm-inference" "ROwnerAddr"
-  └── verus -chain= UAI-Tensor registeridentity '{...}'
+  └── verus -chain=ExampleTensor registernamecommitment "llm-inference" "ROwnerAddr"
+  └── verus -chain=ExampleTensor registeridentity '{...}'
 
 Step 2: Create subnet emission token (centralized, orchestrator-controlled)
-  └── verus -chain= UAI-Tensor definecurrency '{
+  └── verus -chain=ExampleTensor definecurrency '{
         "name": "LLM",
         "options": 32,
         "proofprotocol": 2
       }'
 
 Step 2b: Create AMM pool (two-reserve basket for VT ↔ LLM price discovery)
-  └── verus -chain= UAI-Tensor definecurrency '{
+  └── verus -chain=ExampleTensor definecurrency '{
         "name": "LLMPool",
         "options": 33,
-        "currencies": [" UAI-Tensor", "LLM"],
+        "currencies": ["ExampleTensor", "LLM"],
         "weights": [0.5, 0.5],
         "initialsupply": 10000,
         "conversions": [1, 1]
@@ -429,7 +429,7 @@ Step 5: Configure subnet hyperparameters
 
 ### 6.3 Subnet Cost Comparison
 
-| | Bittensor |  UAI-Tensor |
+| | Bittensor | ExampleTensor |
 |-|-----------|-------------|
 | Create subnet | Dynamic burn cost (hundreds of TAO) | Token (200 VT) + basket pool (200 VT) + namespace ID (100 VT) |
 | Rate limit | 1 per 28,800 blocks (~4 days) | No rate limit (permissionless) |
@@ -442,13 +442,13 @@ All subnets discoverable on-chain:
 
 ```bash
 # List all subnet currencies
-verus -chain= UAI-Tensor listcurrencies '{"systemtype":"pbaas","launchstate":"launched"}'
+verus -chain=ExampleTensor listcurrencies '{"systemtype":"pbaas","launchstate":"launched"}'
 
 # Get subnet config
-verus -chain= UAI-Tensor getidentity "llm-inference@"
+verus -chain=ExampleTensor getidentity "llm-inference@"
 
 # Get subnet AMM pool state
-verus -chain= UAI-Tensor getcurrencystate "LLM"
+verus -chain=ExampleTensor getcurrencystate "LLM"
 ```
 
 ---
@@ -466,7 +466,7 @@ Yuma Consensus is complex on-chain math in Bittensor (matrix operations, EMA bon
 │                   YUMA CONSENSUS ON VERUS                        │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  ON-CHAIN ( UAI-Tensor PBaaS):                                  │
+│  ON-CHAIN (ExampleTensor PBaaS):                                │
 │  ├── Weight vectors stored in validator SubID contentmultimap   │
 │  ├── Stake amounts visible via identity balance queries         │
 │  ├── Emission payments via sendcurrency                         │
@@ -509,7 +509,7 @@ Yuma Consensus is complex on-chain math in Bittensor (matrix operations, EMA bon
 class YumaConsensusOrchestrator:
     """Off-chain orchestrator that implements Yuma Consensus using Verus on-chain data."""
 
-    def __init__(self, chain=" UAI-Tensor", subnet="llm-inference"):
+    def __init__(self, chain="ExampleTensor", subnet="llm-inference"):
         self.chain = chain
         self.subnet = subnet
         self.cli = VerusCLI(chain=chain)
@@ -584,7 +584,7 @@ Agreement Protocol:
 This is achieved using Verus's native multisig:
 ```bash
 # Create multisig orchestrator identity
-verus -chain= UAI-Tensor updateidentity '{
+verus -chain=ExampleTensor updateidentity '{
   "name": "consensus.llm-inference",
   "primaryaddresses": ["AliceRAddr", "BobRAddr", "CarolRAddr"],
   "minimumsignatures": 2
@@ -636,7 +636,7 @@ subnet-llm-inference/
 ├── protocol.py            # Request/response schemas
 ├── reward.py              # Scoring functions (quality, latency, throughput)
 ├── config.py              # Subnet hyperparameters
-├── verus_integration.py   #  UAI-Tensor RPC calls for weight submission
+├── verus_integration.py   # ExampleTensor RPC calls for weight submission
 └── requirements.txt       # Dependencies (transformers, torch, etc.)
 ```
 
@@ -644,21 +644,21 @@ subnet-llm-inference/
 
 ```bash
 # Register subnet-specific VDXF keys
-verus -chain= UAI-Tensor getvdxfid "vt::neuron.type"           # miner/validator
-verus -chain= UAI-Tensor getvdxfid "vt::neuron.axon"           # IP:PORT endpoint
-verus -chain= UAI-Tensor getvdxfid "vt::neuron.uid"            # UID slot number
-verus -chain= UAI-Tensor getvdxfid "vt::neuron.model_hash"     # SHA-256 of model
-verus -chain= UAI-Tensor getvdxfid "vt::neuron.registered_at"  # Block height
-verus -chain= UAI-Tensor getvdxfid "vt::weights.vector"        # Score array
-verus -chain= UAI-Tensor getvdxfid "vt::weights.epoch"         # Epoch number
-verus -chain= UAI-Tensor getvdxfid "vt::weights.version"       # Protocol version
-verus -chain= UAI-Tensor getvdxfid "vt::subnet.config"         # Hyperparameters
-verus -chain= UAI-Tensor getvdxfid "vt::subnet.tempo"          # Blocks per epoch
-verus -chain= UAI-Tensor getvdxfid "vt::epoch.results"         # Computed emissions
-verus -chain= UAI-Tensor getvdxfid "vt::epoch.input_hash"      # Hash of all inputs
-verus -chain= UAI-Tensor getvdxfid "vt::stake.delegation"      # Delegated stake info
-verus -chain= UAI-Tensor getvdxfid "vt::performance.latency"   # Response time metric
-verus -chain= UAI-Tensor getvdxfid "vt::performance.quality"   # Output quality metric
+verus -chain=ExampleTensor getvdxfid "vt::neuron.type"           # miner/validator
+verus -chain=ExampleTensor getvdxfid "vt::neuron.axon"           # IP:PORT endpoint
+verus -chain=ExampleTensor getvdxfid "vt::neuron.uid"            # UID slot number
+verus -chain=ExampleTensor getvdxfid "vt::neuron.model_hash"     # SHA-256 of model
+verus -chain=ExampleTensor getvdxfid "vt::neuron.registered_at"  # Block height
+verus -chain=ExampleTensor getvdxfid "vt::weights.vector"        # Score array
+verus -chain=ExampleTensor getvdxfid "vt::weights.epoch"         # Epoch number
+verus -chain=ExampleTensor getvdxfid "vt::weights.version"       # Protocol version
+verus -chain=ExampleTensor getvdxfid "vt::subnet.config"         # Hyperparameters
+verus -chain=ExampleTensor getvdxfid "vt::subnet.tempo"          # Blocks per epoch
+verus -chain=ExampleTensor getvdxfid "vt::epoch.results"         # Computed emissions
+verus -chain=ExampleTensor getvdxfid "vt::epoch.input_hash"      # Hash of all inputs
+verus -chain=ExampleTensor getvdxfid "vt::stake.delegation"      # Delegated stake info
+verus -chain=ExampleTensor getvdxfid "vt::performance.latency"   # Response time metric
+verus -chain=ExampleTensor getvdxfid "vt::performance.quality"   # Output quality metric
 ```
 
 ---
@@ -675,7 +675,7 @@ verus -chain= UAI-Tensor getvdxfid "vt::performance.quality"   # Output quality 
 │  VRSC (Verus root chain)                                        │
 │  └── Provides security, merge-mining, cross-chain               │
 │                                                                  │
-│  VT ( UAI-Tensor native coin — equivalent to TAO)               │
+│  VT (ExampleTensor native coin — equivalent to TAO)             │
 │  ├── Block rewards: 5 VT/block, halving every ~2 years          │
 │  ├── Max supply: 21,000,000 VT                                  │
 │  ├── Staking: native PoS, no minimum                            │
@@ -707,7 +707,7 @@ verus -chain= UAI-Tensor getvdxfid "vt::performance.quality"   # Output quality 
 
 ### 9.2 Emission Distribution
 
-| Bittensor |  UAI-Tensor Equivalent | Mechanism |
+| Bittensor | ExampleTensor Equivalent | Mechanism |
 |-----------|----------------------|-----------|
 | TAO block emission (~1/block) | VT block reward (5/block) | Native PBaaS chain rewards |
 | TAO → subnet reserves | VT portion of block reward → basket AMM pools | Orchestrator-managed distribution |
@@ -718,7 +718,7 @@ verus -chain= UAI-Tensor getvdxfid "vt::performance.quality"   # Output quality 
 
 ### 9.3 Staking Economics (Verus Advantage)
 
-| Feature | Bittensor |  UAI-Tensor |
+| Feature | Bittensor | ExampleTensor |
 |---------|-----------|-------------|
 | Minimum stake | 0.1 TAO to delegate, 1000 weight for validator | No minimum (any VT amount) |
 | Staking lockup | None (but slippage on unstake) | None (UTXO-based, fully liquid) |
@@ -756,16 +756,16 @@ On Bittensor, "mining" means running ML models and serving inference. This is co
 2. Endpoint advertisement (Axon IP:PORT)
 3. Receiving emissions
 
-On  UAI-Tensor, the mapping is direct:
+On ExampleTensor, the mapping is direct:
 
 ```python
-class  UAI-TensorMiner:
-    """A miner on the  UAI-Tensor network."""
+class ExampleTensorMiner:
+    """A miner on the ExampleTensor network."""
 
     def __init__(self, subnet: str, identity_name: str):
         self.subnet = subnet
         self.identity = f"{identity_name}.{subnet}@"
-        self.cli = VerusCLI(chain=" UAI-Tensor")
+        self.cli = VerusCLI(chain="ExampleTensor")
 
     async def register(self, axon_port: int):
         """Register as a miner in the subnet."""
@@ -805,13 +805,13 @@ class  UAI-TensorMiner:
 ### 10.2 Validation (ML Output Scoring)
 
 ```python
-class  UAI-TensorValidator:
-    """A validator on the  UAI-Tensor network."""
+class ExampleTensorValidator:
+    """A validator on the ExampleTensor network."""
 
     def __init__(self, subnet: str, identity_name: str):
         self.subnet = subnet
         self.identity = f"{identity_name}.{subnet}@"
-        self.cli = VerusCLI(chain=" UAI-Tensor")
+        self.cli = VerusCLI(chain="ExampleTensor")
 
     async def evaluate_miners(self):
         """Query all miners and score their outputs."""
@@ -884,7 +884,7 @@ async def deregister_lowest_performer(self, subnet: str):
 
 ### 11.1 Direct Staking (PoS Mining)
 
- UAI-Tensor inherits Verus's native PoS staking — anyone with VT can stake to earn block rewards by simply running a node. This provides baseline security **in addition to** the ML-specific staking.
+ExampleTensor inherits Verus's native PoS staking — anyone with VT can stake to earn block rewards by simply running a node. This provides baseline security **in addition to** the ML-specific staking.
 
 ### 11.2 Subnet Staking (Alpha Token Staking)
 
@@ -892,9 +892,9 @@ Maps to buying a subnet's alpha token via the AMM pool (LLMPool) and delegating 
 
 ```bash
 # Stake VT into LLM subnet by converting VT → LLM via LLMPool
-verus -chain= UAI-Tensor sendcurrency "*" '[{
+verus -chain=ExampleTensor sendcurrency "*" '[{
   "address": "validator001.llm-inference@",
-  "currency": " UAI-Tensor",
+  "currency": "ExampleTensor",
   "via": "LLMPool",
   "convertto": "LLM",
   "amount": 100
@@ -909,10 +909,10 @@ This simultaneously:
 
 ```bash
 # Unstake by converting alpha back to VT
-verus -chain= UAI-Tensor sendcurrency "validator001.llm-inference@" '[{
+verus -chain=ExampleTensor sendcurrency "validator001.llm-inference@" '[{
   "address": "staker@",
   "currency": "LLM",
-  "convertto": " UAI-Tensor",
+  "convertto": "ExampleTensor",
   "amount": 50
 }]'
 ```
@@ -963,7 +963,7 @@ Each subnet can be designed for specific ML workloads, identical to Bittensor:
 
 ### 12.2 GPU/CPU Resource Marketplace
 
- UAI-Tensor miners contributing GPU/CPU resources would:
+ExampleTensor miners contributing GPU/CPU resources would:
 
 1. **Register** their hardware specs in their SubID:
    ```json
@@ -988,10 +988,10 @@ Each subnet can be designed for specific ML workloads, identical to Bittensor:
 
 ### 12.3 Proof of Useful Work
 
-Bittensor's "Proof of Intelligence" concept maps to  UAI-Tensor as:
+Bittensor's "Proof of Intelligence" concept maps to ExampleTensor as:
 
 ```
-Proof of Useful Work on  UAI-Tensor:
+Proof of Useful Work on ExampleTensor:
 
 1. Validator generates a challenge (prompt, task, benchmark)
 2. Miner processes challenge using GPU/CPU resources
@@ -1011,7 +1011,7 @@ This is proof of useful computation for ML tasks.
 
 ### 13.1 Architectural Advantages
 
-| Feature | Bittensor/Substrate |  UAI-Tensor/Verus | Impact |
+| Feature | Bittensor/Substrate | ExampleTensor/Verus | Impact |
 |---------|-------------------|-------------------|--------|
 | **Identity recovery** | None — lost keys = lost funds | VerusID revoke/recover/vault | Critical for long-running ML nodes |
 | **MEV resistance** | Not addressed | Simultaneous settlement | Fair pricing for subnet token trades |
@@ -1063,7 +1063,7 @@ This is proof of useful computation for ML tasks.
 
 ### 14.2 Scalability Considerations
 
-| Concern | Bittensor |  UAI-Tensor | Notes |
+| Concern | Bittensor | ExampleTensor | Notes |
 |---------|-----------|-------------|-------|
 | Max subnets | ~64+ (growing) | Unlimited | PBaaS has no upper limit |
 | Max neurons/subnet | 256 | Configurable (SubID-based) | Could be higher or lower |
@@ -1087,7 +1087,7 @@ This is proof of useful computation for ML tasks.
 ## 15. Implementation Roadmap
 
 ### Phase 1: Foundation (Months 1-3)
-- [ ] Launch  UAI-Tensor PBaaS chain on testnet
+- [ ] Launch ExampleTensor PBaaS chain on testnet
 - [ ] Define VDXF key schema for neurons, weights, subnets
 - [ ] Build Yuma Consensus orchestrator (Python, single-party)
 - [ ] Create first subnet (LLM inference) as proof of concept
@@ -1109,7 +1109,7 @@ This is proof of useful computation for ML tasks.
 - [ ] Cross-chain bridge to Ethereum for VT token
 
 ### Phase 4: Production Launch (Months 9-12)
-- [ ]  UAI-Tensor PBaaS chain mainnet launch
+- [ ] ExampleTensor PBaaS chain mainnet launch
 - [ ] Multiple subnets running (LLM, Image, Storage, etc.)
 - [ ] GPU miner onboarding program
 - [ ] Validator bootstrapping
@@ -1128,7 +1128,7 @@ This is proof of useful computation for ML tasks.
 
 ### Is This Feasible?
 
-**Yes.** The Verus network provides a more complete foundation than Polkadot's Substrate for building a decentralized AI marketplace. The key architectural difference is that Bittensor runs Yuma Consensus **on-chain** in Substrate pallets, while  UAI-Tensor would run it **off-chain** with on-chain inputs and outputs — but this is actually an advantage because:
+**Yes.** The Verus network provides a more complete foundation than Polkadot's Substrate for building a decentralized AI marketplace. The key architectural difference is that Bittensor runs Yuma Consensus **on-chain** in Substrate pallets, while ExampleTensor would run it **off-chain** with on-chain inputs and outputs — but this is actually an advantage because:
 
 1. It's **more auditable** — all inputs and outputs are standard VDXF data, readable by anyone
 2. It's **more flexible** — consensus algorithm can be updated without a chain fork
@@ -1148,7 +1148,7 @@ This is proof of useful computation for ML tasks.
 
 ### The Bottom Line
 
-You are correct that launching a **PBaaS chain** is the right approach. The " UAI-Tensor" PBaaS chain would serve as the Layer 1 (equivalent to Subtensor), with basket currencies providing the subnet token economics (Dynamic TAO/alpha equivalent), VerusIDs providing the identity/registration layer (equivalent to hotkeys/coldkeys), and off-chain orchestrators implementing the Yuma Consensus and incentive mechanisms.
+You are correct that launching a **PBaaS chain** is the right approach. The "ExampleTensor" PBaaS chain would serve as the Layer 1 (equivalent to Subtensor), with basket currencies providing the subnet token economics (Dynamic TAO/alpha equivalent), VerusIDs providing the identity/registration layer (equivalent to hotkeys/coldkeys), and off-chain orchestrators implementing the Yuma Consensus and incentive mechanisms.
 
 The ML incentive mechanisms themselves (miner tasks, validator scoring, GPU resource management) are inherently off-chain in both architectures — Bittensor just happens to run the consensus math on-chain. Moving that computation off-chain with full auditability is a valid and arguably superior architecture.
 
@@ -1156,10 +1156,10 @@ The ML incentive mechanisms themselves (miner tasks, validator scoring, GPU reso
 
 ## Appendix A: Quick Reference — Concept Mapping
 
-| Bittensor Concept |  UAI-Tensor Equivalent |
+| Bittensor Concept | ExampleTensor Equivalent |
 |-------------------|----------------------|
-| Subtensor blockchain |  UAI-Tensor PBaaS chain |
-| TAO (τ) token | VT ( UAI-Tensor native coin) |
+| Subtensor blockchain | ExampleTensor PBaaS chain |
+| TAO (τ) token | VT (ExampleTensor native coin) |
 | Alpha (α) token | Centralized token per subnet (e.g., LLM, options: 32, proofprotocol: 2) |
 | Alpha AMM pool | Two-reserve basket currency per subnet (e.g., LLMPool, reserves: VT + LLM) |
 | Subnet | Centralized token + AMM basket pool + Namespace VerusID + Off-chain orchestrator |
@@ -1199,4 +1199,4 @@ The ML incentive mechanisms themselves (miner tasks, validator scoring, GPU reso
 
 ---
 
-*This report was produced for the UAI-e-Gold Project as a technical architecture analysis. It is based on publicly available Bittensor documentation (docs.learnbittensor.org) and the Verus Blockchain Comprehensive Development Report v3.1.*
+*This technical architecture analysis is based on publicly available Bittensor documentation (docs.learnbittensor.org) and the Verus Blockchain Comprehensive Development Report v3.1.*

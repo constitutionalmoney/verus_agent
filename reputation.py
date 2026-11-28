@@ -9,7 +9,7 @@ Implements decentralized, tamper-proof agent reputation via VerusID:
 
 Architecture (from Issue #9 §5.5 — Phase 4):
 
-    Attestor VerusID  ──signdata──►  vrsc::uai.agent.attestation.*
+    Attestor VerusID  ──signdata──►  vrsc::verusagent.agent.attestation.*
          │                                    │
          └─ signature + rating stored in ────►│
             target agent's contentmultimap    │
@@ -41,26 +41,27 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from verus_agent.cli_wrapper import VerusCLI, VerusError
+from verus_agent.config import app_vdxf_key
 from verus_agent.verusid import VerusIDManager
 
 logger = logging.getLogger("verus_agent.reputation")
 
 
 # ---------------------------------------------------------------------------
-# VDXF keys for reputation (vrsc::uai.agent.attestation.*)
+# VDXF keys for reputation (vrsc::verusagent.agent.attestation.*)
 # ---------------------------------------------------------------------------
 
-VDXF_ATTEST_ATTESTOR = "vrsc::uai.agent.attestation.attestor"
-VDXF_ATTEST_RATING = "vrsc::uai.agent.attestation.rating"
-VDXF_ATTEST_CATEGORY = "vrsc::uai.agent.attestation.category"
-VDXF_ATTEST_COMMENT = "vrsc::uai.agent.attestation.comment"
-VDXF_ATTEST_TIMESTAMP = "vrsc::uai.agent.attestation.timestamp"
-VDXF_ATTEST_SIGNATURE = "vrsc::uai.agent.attestation.signature"
+VDXF_ATTEST_ATTESTOR = app_vdxf_key("agent.attestation.attestor")
+VDXF_ATTEST_RATING = app_vdxf_key("agent.attestation.rating")
+VDXF_ATTEST_CATEGORY = app_vdxf_key("agent.attestation.category")
+VDXF_ATTEST_COMMENT = app_vdxf_key("agent.attestation.comment")
+VDXF_ATTEST_TIMESTAMP = app_vdxf_key("agent.attestation.timestamp")
+VDXF_ATTEST_SIGNATURE = app_vdxf_key("agent.attestation.signature")
 
 # Aggregated reputation score stored on the agent's own identity
-VDXF_REPUTATION_SCORE = "vrsc::uai.agent.reputation.score"
-VDXF_REPUTATION_COUNT = "vrsc::uai.agent.reputation.count"
-VDXF_REPUTATION_CATEGORIES = "vrsc::uai.agent.reputation.categories"
+VDXF_REPUTATION_SCORE = app_vdxf_key("agent.reputation.score")
+VDXF_REPUTATION_COUNT = app_vdxf_key("agent.reputation.count")
+VDXF_REPUTATION_CATEGORIES = app_vdxf_key("agent.reputation.categories")
 
 
 class AttestationCategory(str, Enum):
@@ -125,14 +126,14 @@ class VerusReputationSystem:
         # Leave a rating
         await rep.attest(
             attestor="Alice@",
-            target="UAITranslator@",
+            target="DemoTranslator@",
             rating=85,
             category=AttestationCategory.QUALITY,
             comment="Excellent translation accuracy",
         )
 
         # Get reputation
-        score = await rep.get_reputation("UAITranslator@")
+        score = await rep.get_reputation("DemoTranslator@")
         print(score.overall_score)  # 85.0
 
         # Get leaderboard

@@ -14,8 +14,8 @@ details, or unpublished/reconstruction-enabling intellectual property.
 ## Safety state
 
 - VRSCTEST is the only accepted network. Mainnet configuration is rejected.
-- The built-in activation stage is `read_only`; UAI, MCP, marketplace, IP
-  protection, and swarm security default off.
+- The built-in activation stage is `read_only`. Swarm registration, MCP,
+  marketplace, IP protection, and swarm security default off.
 - Initialization fails closed unless `getinfo` positively reports Testnet and
   its revision-bearing daemon version is at least the verified floor
   `1.2.17-6`. The source is the official
@@ -72,6 +72,22 @@ configured PATH. `.nvmrc` selects 22.23.4; supported security floors are 22.23.4
 unknown-major and prerelease builds before starting an MCP server. These floors
 address the [October 2026 Node.js security release](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases)
 and must be reviewed for later security releases. MCP remains disabled by default.
+
+## Connecting an existing application
+
+The default application namespace is `verusagent`. To read existing project
+records or generate compatible wallet payloads, set `VERUS_APP_NAMESPACE` to
+that project's original lowercase namespace in the private environment before
+starting Python or Compose. Restart the process after changing it. For example,
+`example` selects `vrsc::example.storage.chunk`, the `example_purchase` wallet
+memo field, and the `example.` marketplace discovery prefix. The same namespace
+applies to reads and writes. Existing blockchain records retain their original keys.
+
+For optional swarm registration, set `VERUS_SWARM_REGISTRATION_ENABLED=true`
+and point `VERUS_SWARM_COORDINATOR_URL` to your coordinator. The WebSocket
+setting is `VERUS_SWARM_WS_URL`. Update existing launch scripts to use these
+setting names. Python callers that define a PBaaS chain can use
+`VerusDeFiManager.define_pbaas_chain(chain_name=..., controller_identity=...)`.
 
 ## Read-only runner
 
