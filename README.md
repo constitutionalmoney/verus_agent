@@ -16,7 +16,7 @@ details, or unpublished/reconstruction-enabling intellectual property.
 - VRSCTEST is the only accepted network. Mainnet configuration is rejected.
 - The built-in activation stage is `read_only`. Swarm registration, MCP,
   marketplace, IP protection, and swarm security default off.
-- Initialization requires `getinfo.testnet` to be true and `VRSCversion`
+- Initialization requires `getinfo.testnet` to be true, the VRSCTEST `chainid`, and `VRSCversion`
   at least [1.3.0-1](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-1),
   verified 2026-12-15. Numeric `version` alone cannot prove the Verus release.
   See [the December 17 deadline and restoration status](knowledge/PROTOCOL_V1.3.md).

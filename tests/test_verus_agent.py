@@ -26,6 +26,7 @@ from verus_agent.config import (
 )
 from verus_agent.cli_wrapper import (
     CLIResult,
+    VRSCTEST_CHAIN_ID,
     VerusAPIError,
     VerusCLI,
     VerusNetworkError,
@@ -198,6 +199,7 @@ class TestVerusCLI:
         cli.getinfo = AsyncMock(return_value={
             "version": 2000753,
             "VRSCversion": "1.3.0-1",
+            "chainid": VRSCTEST_CHAIN_ID,
             "testnet": True,
         })
         await cli._verify_daemon_version()
@@ -239,7 +241,8 @@ class TestVerusCLI:
     @pytest.mark.asyncio
     async def test_stale_or_ambiguous_release_cannot_authorize_a_write(self, config, release):
         cli = VerusCLI(config)
-        info = {"version": 2000753, "testnet": True, "blocks": 5, "longestchain": 5, "connections": 1}
+        info = {"version": 2000753, "testnet": True, "chainid": VRSCTEST_CHAIN_ID,
+                "blocks": 5, "longestchain": 5, "connections": 1}
         cli.getinfo = AsyncMock(side_effect=[
             {**info, "VRSCversion": "1.3.0-2"},
             {**info, "VRSCversion": release},
@@ -270,10 +273,25 @@ class TestVerusCLI:
             await cli._verify_daemon_version()
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("extra", [{}, {"chainid": "another-test-chain"}])
+    async def test_require_vrsctest_at_startup_and_before_writes(self, config, extra):
+        cli = VerusCLI(config)
+        info = {"VRSCversion": "1.3.0-1", "testnet": True, "blocks": 5,
+                "longestchain": 5, "connections": 1}
+        cli.getinfo = AsyncMock(side_effect=[{**info, **extra}, {**info, "chainid": VRSCTEST_CHAIN_ID},
+                                             {**info, **extra}])
+        with pytest.raises(VerusNetworkError, match="chain ID"):
+            await cli._verify_daemon_version()
+        await cli._verify_daemon_version()
+        with pytest.raises(VerusNetworkError, match="chain ID"):
+            await cli.verify_mutation_readiness()
+
+    @pytest.mark.asyncio
     async def test_mutation_readiness_requires_synced_connected_testnet(self, config):
         cli = VerusCLI(config)
         ready = {
             "VRSCversion": "1.3.0-1",
+            "chainid": VRSCTEST_CHAIN_ID,
             "testnet": True,
             "blocks": 100,
             "longestchain": 100,

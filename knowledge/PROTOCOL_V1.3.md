@@ -42,7 +42,9 @@ connected daemon.
 **Agent policy.** The local CLI passes [`-testnet`](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/komodo_utils.h#L1735-L1754)
 on every invocation, including the initial network check. For both CLI and
 HTTP, startup and the fresh pre-write check require
-`testnet: true` and a parseable `VRSCversion`. An absent suffix means
+`testnet: true`, the exact VRSCTEST `chainid` and a parseable `VRSCversion`.
+The [Meyse lab](https://github.com/Meyse/verus-identity-update-qr-creator-main/blob/8d8fe16da54140c88d21799b32edeb7b84e5c781/credential-lab/src/rpc.ts#L48-L58)
+also checks the chain ID. An absent version suffix means
 revision zero. Reject `1.3.0`, `1.3.0-0`, old releases, numeric-only replies
 and ambiguous strings. Higher versions still require project qualification.
 Before a write, require positive peers and height, with blocks at least the

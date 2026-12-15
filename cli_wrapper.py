@@ -25,11 +25,13 @@ import aiohttp
 from verus_agent.config import (
     MIN_DAEMON_VERSION,
     MIN_DAEMON_VERSION_STR,
+    REFERENCE_LIBRARIES,
     VerusConfig,
 )
 from verus_agent.runtime_policy import require_rpc_authorization
 
 logger = logging.getLogger("verus_agent.cli")
+VRSCTEST_CHAIN_ID = REFERENCE_LIBRARIES["verusd_rpc_ts_client"]["constants"]["VERUSTEST_I_ADDRESS"]
 
 
 # ---------------------------------------------------------------------------
@@ -630,6 +632,9 @@ class VerusCLI:
                 f"Daemon version {version} < minimum "
                 f"{MIN_DAEMON_VERSION_STR}. Please upgrade."
             )
+        # Other PBaaS test chains also report testnet=true.
+        if info.get("chainid") != VRSCTEST_CHAIN_ID:
+            raise VerusNetworkError("Missing or incorrect VRSCTEST chain ID")
         self._daemon_version = encoded
         self._daemon_version_str = version
         self._daemon_revision = revision
