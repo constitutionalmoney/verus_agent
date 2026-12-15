@@ -37,7 +37,8 @@ CURRENCY_IDS = {
 }
 
 # ---------------------------------------------------------------------------
-# Ethereum Bridge Contract Addresses (updated March 2026)
+# Historical March 2026 references only. Recheck the December bridge upgrade
+# independently before relying on any contract or vote information.
 # WARNING: Previous addresses (0x1Af5b8015C64d39Ab44C60EAd8317f9F5a9B6C4C
 #          and 0x0200EbbD26467B866120D84A0d37c82CdE0acAEB) are DEPRECATED.
 #          Using old addresses will send funds to deprecated/defunct contracts.
@@ -48,12 +49,16 @@ ETH_BRIDGE_CONTRACTS = {
 }
 
 # ---------------------------------------------------------------------------
-# Protocol Facts (from Verus Facts and Statistics — Wiki Update March 2026)
+# March 2026 statistics with December 2026 protocol and upgrade metadata.
 # ---------------------------------------------------------------------------
 PROTOCOL_FACTS = {
     "block_time_seconds": 60,           # ~60s (not ~62s as previously documented)
     "blocks_per_day": 1440,             # 60s × 1440 = 86400s = 24h
-    "mining_algorithm": "VerusHash 2.2",  # NOT 2.0 — version 2.2 is deployed
+    "mining_algorithm": "VerusHash 2.3",  # solution version 9, December 4, 2026
+    "hash_activation_utc": "2026-12-04T19:00:00Z",
+    "mandatory_upgrade_utc": "2026-12-17T19:00:00Z",
+    "defi_availability": "unverified, check network controls separately",
+    "knowledge_topic": "protocol",
     "consensus": "Verus Proof of Power (50% PoW / 50% PoS)",
     "max_supply": 83_540_184,           # VRSC
     "block_reward": 24,                 # VRSC per block (as of block ~3.9M)
@@ -91,11 +96,15 @@ GETINFO_EXTRA_FIELDS = {
 }
 
 # ---------------------------------------------------------------------------
-# definecurrency — PBaaS Notary Parameters (Wiki Update March 2026)
+# definecurrency — PBaaS draft inputs. See the currency knowledge topic.
 # ---------------------------------------------------------------------------
 DEFINECURRENCY_PBAAS_PARAMS = {
-    "notaries": "Array of notary identity names for PBaaS chain validation (e.g. [\"notary1@\", \"notary2@\"])",
-    "minnotariesconfirm": "Minimum unique notary signatures required for confirmation (integer)",
+    "notaries": "Distinct notary IDs. With chain-ID notarization, only the chain ID may be listed.",
+    "minnotariesconfirm": "Strict majority up to the number of listed notaries",
+    "options": "PBaaS 256 plus ID referrals 8 gives 264. Fractional token 33 is separate.",
+    "eras": "Up to three reward eras with integer base-unit rewards",
+    "blocktime": "10 through 120 seconds",
+    "nodes": "Valid startup nodes are required for a chain or gateway",
 }
 
 # ---------------------------------------------------------------------------
@@ -260,7 +269,7 @@ VERUS_MOBILE_WALLET_CAPABILITIES = {
     "implementation_subset": {
         "user_data": "signed CREDENTIAL/FULL_DATA request; response encryption required; hash-buffer search keys",
         "data_packet": "signed FLAG_FOR_USERS_SIGNATURE request; strings/DataDescriptor objects; transmittal-to-user rejected",
-        "invoice": "V4 detail in GenericRequest; matching Testnet flag; tagged/Sapling destinations rejected by pinned mobile source",
+        "invoice": "V4 detail with matching Testnet flag. v1.1.1 validates tags, including tagged burns, and rejects Sapling destinations",
         "identity_update": "current identity UTXO distinct from aggregated history; staged review, local upload encryption and verified funding",
     },
     "tester_release_updates": {
@@ -276,7 +285,10 @@ VERUS_MOBILE_WALLET_CAPABILITIES = {
         "agent_execution": "reference only; no new capability, wallet authority or RPC permission",
     },
     "store_updates": ["navigation and animation performance", "identity state change and legacy login display fixes", "Android 16 KB page-size support"],
-    "knowledge": {"capability": "verus.knowledge.get", "topic": "mobile", "path": "knowledge/MOBILE_V1.1.1.md"},
+    "knowledge": {
+        "capability": "verus.knowledge.get", "topic": "mobile", "path": "knowledge/MOBILE_V1.1.1.md",
+        "request_guide": "qr", "plan_review": "verus.mobile.review_request",
+    },
     "validation_expansion": [
         "RPC",
         "currency",
@@ -333,12 +345,12 @@ VERUS_CONNECT_LIBRARY = {
 MEMO_REQUIRES_Z_ADDRESS = True
 
 # ---------------------------------------------------------------------------
-# Minimum daemon version (current official release verified 2026-08-26)
+# Minimum Verus release. The numeric getinfo.version is a different client version.
 # ---------------------------------------------------------------------------
-MIN_DAEMON_VERSION = 1021700  # 1.2.17 → encoded as int (revision handled separately)
-MIN_DAEMON_VERSION_STR = "1.2.17-6"
-MIN_DAEMON_VERSION_SOURCE = "https://github.com/VerusCoin/VerusCoin/releases/tag/v1.2.17-6"
-MIN_DAEMON_VERSION_VERIFIED_AT = "2026-08-26"
+MIN_DAEMON_VERSION = 1030000  # Local encoding of 1.3.0, revision compared separately
+MIN_DAEMON_VERSION_STR = "1.3.0-1"
+MIN_DAEMON_VERSION_SOURCE = "https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-1"
+MIN_DAEMON_VERSION_VERIFIED_AT = "2026-12-15"
 
 # ---------------------------------------------------------------------------
 # Agent identity
@@ -353,6 +365,8 @@ AGENT_CATEGORY = "neural_swarm_intelligence"
 # ---------------------------------------------------------------------------
 AGENT_CAPABILITIES = [
     "verus.knowledge.get",
+    "verus.currency.review",
+    "verus.mobile.review_request",
     "verus.identity.get",
     "verus.identity.create",
     "verus.identity.update",
@@ -630,8 +644,8 @@ VDXF_NAMESPACE = {
     #   IDENTITY_UPDATE     → identity update confirmation page
     #   VERUSPAY_INVOICE    → payment/invoice page
     #   APP_ENCRYPTION      → experimental app encryption flow
-    #   DATA_PACKET         → experimental review/sign flow in v1.1.0-14
-    #   USER_DATA           → experimental selective response flow in v1.1.0-14
+    #   DATA_PACKET         → experimental user signature flow in v1.1.1
+    #   USER_DATA           → experimental encrypted full credential response in v1.1.1
     "AUTHENTICATION_REQUEST":       "AUTHENTICATION_REQUEST_VDXF_KEY",
     "VERUSPAY_INVOICE_DETAILS":     "VERUSPAY_INVOICE_DETAILS_VDXF_KEY",
     "IDENTITY_UPDATE_REQUEST_DETAIL": "IDENTITY_UPDATE_REQUEST_VDXF_KEY",
@@ -696,18 +710,22 @@ REFERENCE_LIBRARIES = {
     "verusid_ts_client": {
         "package": "verusid-ts-client",
         "github": "https://github.com/VerusCoin/verusid-ts-client",
-        "verified_commit": "933e8f8da1a51b99ba7533701dddb9914b7a06b7",
-        "verified_at": "2026-10-15",
+        "verified_commit": "249b42de8da823318e8b20a4eaf515f9e8e3e68b",
+        "mobile_v1_1_1_pin": "e18701f69153c9eb81927a5c9dfff794bc974a26",
+        "verified_at": "2026-12-15",
         "knowledge_topic": "sdk",
         "purpose": "VerusID authentication SDK — signing, verification, login, identity updates",
         "key_class": "VerusIdInterface",
-        "constructor": "new VerusIdInterface(chainId, baseURL, axiosConfig?)",
+        "constructor": "new VerusIdInterface(chainId, baseURL, config?, rpcRequestOverride?, APIAuth?)",
         "methods_new_api": [
-            "createGenericRequest(params, wif?, identity?, height?, chainIAddr?)",
-            "createGenericResponse(params, wif?, identity?, height?, chainIAddr?)",
+            "createGenericRequest(params, wif?, identity?, height?)",
+            "createGenericResponse(params, wif?, identity?, height?)",
             "signGenericRequest(request, wif, identity?, height?)",
             "signGenericResponse(response, wif, identity?, height?)",
-            "verifyGenericRequest(request, identity?, chainIAddr?, sigBlockTime?)",
+            "verifyGenericRequest(request, identity?, chainIAddr?, sigBlockTime?, acceptUnsigned?, resolveSystem?, options?)",
+            "verifyDelegatedGenericRequest(request, options)",
+            "verifyAppAuthorizationResponse(response, request, user, sigBlockTime?, decryptDetails?)",
+            "verifyAuthenticationStorageResponse(response, request, decryptDetails, user?, sigBlockTime?)",
             "verifyGenericResponse(response, identity?, chainIAddr?, sigBlockTime?)",
         ],
         "methods_signatures": [
@@ -745,10 +763,11 @@ REFERENCE_LIBRARIES = {
     "verus_typescript_primitives": {
         "package": "verus-typescript-primitives",
         "github": "https://github.com/VerusCoin/verus-typescript-primitives",
-        "verified_commit": "3ffa9d77a3dd98c23fe4f66cf4368946906de780",
+        "verified_commit": "a89f59a21f4735a9014a7a3a6c64b5d509b0d096",
+        "mobile_v1_1_1_pin": "d5e3068021cfa83e3aae489403f4d63aad0c1a6c",
         "compatibility_update": "https://github.com/VerusCoin/verus-typescript-primitives/pull/45",
         "daemon_1_2_18_status": "source compatibility review only; binary interoperability not tested",
-        "verified_at": "2026-10-15",
+        "verified_at": "2026-12-15",
         "knowledge_topic": "sdk",
         "purpose": "Core data types: GenericRequest/Response, VDXF, Identity, PBaaS, Offers",
         "key_classes_new_login": [
@@ -778,7 +797,7 @@ REFERENCE_LIBRARIES = {
             "VerusPayInvoice — signed invoice wrapper",
         ],
         "key_classes_encryption": [
-            "AppEncryptionRequestDetails — encrypted derived seed from master seed",
+            "AppEncryptionRequestDetails — scoped derivation request, secondaryDerivationID at December pin",
             "SaltedData — salted VDXF data wrapper",
         ],
         "key_classes_pbaas": [
@@ -792,56 +811,59 @@ REFERENCE_LIBRARIES = {
         "package": "verusd-rpc-ts-client",
         "version": "0.1.0",
         "github": "https://github.com/VerusCoin/verusd-rpc-ts-client",
-        "verified_commit": "e8ea8c21f8a3d845e20189440dcd820d16f00891",
-        "verified_at": "2026-10-15",
+        "verified_commit": "9bb548138948b2694fcf329f46bb702c0a2bae15",
+        "mobile_v1_1_1_pin": "f3dcd552d6940422e875f8f657ee3d8e2097b37b",
+        "verified_at": "2026-12-15",
         "knowledge_topic": "sdk",
         "author": "Michael Filip Toutonghi",
-        "purpose": "TypeScript RPC client for verusd daemon communication. "
-                   "Used by verusid-ts-client internally for ALL RPC calls. "
-                   "VerusID login MUST reference this client for server-side verification.",
+        "purpose": "TypeScript daemon RPC client used by verusid-ts-client. Verify responses server-side.",
         "key_class": "VerusdRpcInterface",
-        "constructor": "new VerusdRpcInterface(chain, baseURL, config?, rpcRequestOverride?)",
+        "constructor": "new VerusdRpcInterface(chain, baseURL, config?, rpcRequest?, APIAuth?, rpcBatchRequest?)",
         "constructor_notes": [
             "chain — chain i-address (VRSC: i5w5MuNik5NtLcYmNzcvaoixooEebB6MGV, VRSCTEST: iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq)",
             "baseURL — RPC endpoint URL (e.g. http://localhost:27486 or https://api.verus.services)",
             "config — optional AxiosRequestConfig (auth: {username, password})",
-            "rpcRequestOverride — optional custom transport (bypasses Axios entirely; used in React Native bridges)",
+            "rpcRequest — custom single transport. Supply rpcBatchRequest separately for batches.",
         ],
         "rpc_methods_identity": [
-            "getIdentity(nameOrAddress, height?, includeTxid?, includeHistory?) → {identity, status, canspendfor, cansignfor, blockheight, txid, vout}",
-            "getIdentityContent(nameOrAddress, fromHeight?, toHeight?) → same as getIdentity return",
-            "updateIdentity(identityJSON) → txid string",
+            "getIdentity(nameOrAddress, height?, txproof?, txproofheight?) → current or height-specific state",
+            "getIdentityHistory(nameOrAddress, start?, end?, txproofs?, txproofheight?)",
+            "getIdentityContent(nameOrAddress, start?, end?, txproof?, txproofheight?, vdxfkey?) → aggregated identity.contentmultimap",
+            "getIdentitiesWithAddress(query)",
+            "updateIdentity(identityJSON, returntx?, tokenupdate?, feeoffer?, sourceoffunds?) → txid or hex",
         ],
         "rpc_methods_blockchain": [
-            "getInfo() → {version, blocks, longestchain, connections, testnet, ...}",
+            "getInfo() → inspect VRSCversion, chainid, blocks, longestchain, connections and testnet",
             "getBlock(hashOrHeight, verbosity?) → string | BlockInfo",
             "getBlockCount() → number",
             "getRawTransaction(txid, verbose?) → string | RawTransaction",
+            "getTxOut(txid, n, includemempool?)",
         ],
         "rpc_methods_address": [
-            "getAddressBalance(addresses) → {balance, received, currencybalance, currencyreceived}",
-            "getAddressDeltas(addresses, start?, end?, fromHeight?) → Array<{satoshis, txid, index, ...}>",
-            "getAddressMempool(addresses) → Array<{satoshis, txid, ...}>",
-            "getAddressUtxos(addresses) → Array<{address, txid, outputIndex, script, satoshis, height, ...}>",
+            "getAddressBalance({addresses, friendlynames?})",
+            "getAddressDeltas({addresses, start?, end?, chaininfo?, verbosity?, friendlynames?})",
+            "getAddressMempool({addresses, start?, end?, chaininfo?, verbosity?, friendlynames?})",
+            "getAddressUtxos({addresses, chaininfo?, friendlynames?})",
         ],
         "rpc_methods_defi": [
-            "getCurrency(name) → CurrencyDefinition",
+            "getCurrency(name?) → CurrencyDefinition",
+            "getCurrencyState(nameOrId, heightOrRange?, conversionDataCurrency?)",
             "getCurrencyConverters(currencies) → Array<{[key]: CurrencyDefinition}>",
-            "listCurrencies(query?) → Array<{currencydefinition, bestheight?, ...}>",
-            "estimateConversion(amount, convertTo, via?, preConvert?, sendTo?) → {estimatedcurrencyout, ...}",
-            "sendCurrency(fromAddr, outputs) → operation ID; template modes return template data; poll zGetOperationStatus for txid",
+            "listCurrencies(query?, startblock?, endblock?)",
+            "estimateConversion({currency, amount, convertto, preconvert?, via?}) → inspect estimatedcurrencyout",
+            "sendCurrency(fromAddr, outputs, minconf?, feeamount?, returntxtemplate?) → operation ID or template",
         ],
         "rpc_methods_tx": [
-            "sendRawTransaction(hex) → txid",
-            "fundRawTransaction(hex, changeAddr?) → {hex, changepos, fee}",
-            "signRawTransaction(hex) → {hex, complete, errors?}",
+            "sendRawTransaction(hex, allowhighfees?) → txid",
+            "fundRawTransaction(hex, utxos?, changeaddr?, explicitfee?)",
+            "signRawTransaction(hex, prevtxs?, sighashtype?, branchid?, privatekeys?)",
         ],
         "rpc_methods_marketplace": [
-            "makeOffer(offer) → {txid?, hex?}",
-            "getOffers(currencyOrId, isCurrency?, withTx?) → OfferList",
+            "makeOffer(fromaddress, offer, returntx?, feeamount?)",
+            "getOffers(currencyOrId, isCurrency?, withTx?) → inspect result including false",
         ],
         "rpc_methods_vdxf_sig": [
-            "getVdxfId(vdxfuri) → {vdxfid, hash160result, qualifiedname, bounddata?}",
+            "getVdxfId(vdxfuri, initialdata?) → {vdxfid, hash160result, qualifiedname, bounddata?}",
             "signData(sigParams) → {signature?, signaturedata?, mmrdescriptor?, ...}",
         ],
         "rpc_methods_misc": [
@@ -864,8 +886,8 @@ REFERENCE_LIBRARIES = {
             "VERUS_I_ADDRESS": "i5w5MuNik5NtLcYmNzcvaoixooEebB6MGV",
             "VERUSTEST_I_ADDRESS": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
         },
-        "dependencies": ["axios 1.11.0", "verus-typescript-primitives (git)"],
-        "imports_from_primitives": "56+ symbols (26 Request classes, 24 Response types, 2 core types, re-exports all as Primitives)",
+        "dependencies": ["axios 1.13.5", "verus-typescript-primitives (git)"],
+        "imports_from_primitives": "Check the pinned request constructors for optional argument positions.",
         "re_exports": "import * as Primitives from 'verus-typescript-primitives'; export { Primitives }",
     },
 }

@@ -26,6 +26,7 @@ from verus_agent.config import (
 )
 from verus_agent.cli_wrapper import (
     CLIResult,
+    VRSCTEST_CHAIN_ID,
     VerusAPIError,
     VerusCLI,
     VerusNetworkError,
@@ -57,8 +58,8 @@ def config():
 def mock_cli(config):
     cli = VerusCLI(config)
     cli._backend = "api"
-    cli._daemon_version_str = "1.2.17-6"
-    cli._daemon_version = 1021700
+    cli._daemon_version_str = "1.3.0-1"
+    cli._daemon_version = 1030000
     return cli
 
 
@@ -128,7 +129,7 @@ class TestVerusCLI:
         mock_response = MagicMock()
         mock_response.status = 200
         mock_response.text = AsyncMock(return_value=json.dumps({
-            "jsonrpc": "2.0", "id": 1, "result": {"version": 1021700}
+            "jsonrpc": "2.0", "id": 1, "result": {"version": 2000753}
         }))
         mock_response.__aenter__ = AsyncMock(return_value=mock_response)
         mock_response.__aexit__ = AsyncMock(return_value=False)
@@ -139,7 +140,7 @@ class TestVerusCLI:
         mock_cli._session = mock_session
 
         result = await mock_cli.call("getinfo")
-        assert result.result == {"version": 1021700}
+        assert result.result == {"version": 2000753}
         assert result.method == "getinfo"
         assert result.elapsed_ms >= 0
         mock_session.post.assert_called_once()
@@ -181,8 +182,8 @@ class TestVerusCLI:
         })
 
         assert result == "txid"
-        serialized = mock_cli.call.await_args.args[1][0]
-        assert json.loads(serialized)["contentmultimap"] == {
+        submitted = mock_cli.call.await_args.args[1][0]
+        assert submitted["contentmultimap"] == {
             "keep": [{"data": "old"}],
             "new": [{"data": "value"}],
         }
@@ -196,15 +197,16 @@ class TestVerusCLI:
         # Official getinfo supplies numeric version and revision-bearing
         # VRSCversion. The latter must take precedence.
         cli.getinfo = AsyncMock(return_value={
-            "version": 1021700,
-            "VRSCversion": "1.2.17-6",
+            "version": 2000753,
+            "VRSCversion": "1.3.0-1",
+            "chainid": VRSCTEST_CHAIN_ID,
             "testnet": True,
         })
         await cli._verify_daemon_version()
-        assert cli._daemon_version_str == "1.2.17-6"
+        assert cli._daemon_version_str == "1.3.0-1"
         # Numeric encoding remains for major.minor.patch
-        assert cli._daemon_version == 1021700
-        assert getattr(cli, "_daemon_revision", 0) == 6
+        assert cli._daemon_version == 1030000
+        assert cli._daemon_revision == 1
 
     @pytest.mark.asyncio
     async def test_verify_daemon_version_rejects_missing_revision(self, config):
@@ -214,7 +216,7 @@ class TestVerusCLI:
 
         # Mock getinfo to return string version without revision
         cli.getinfo = AsyncMock(return_value={
-            "VRSCversion": "1.2.17",
+            "VRSCversion": "1.3.0",
             "testnet": True,
         })
         with pytest.raises(Exception) as exc_info:
@@ -227,14 +229,27 @@ class TestVerusCLI:
         cli = VerusCLI(config)
         cli._backend = "api"
 
-        # Mock getinfo to return integer-encoded version (no revision)
+        # CLIENT_VERSION is numerically higher, but not a Verus release.
         cli.getinfo = AsyncMock(return_value={
-            "version": 1021700,
+            "version": 2000753,
             "testnet": True,
         })
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(VerusVersionError, match="VRSCversion"):
             await cli._verify_daemon_version()
-        assert "Please upgrade" in str(exc_info.value)
+
+    @pytest.mark.parametrize("release", ["1.2.17-6", "1.2.18", "1.3.0", "1.3.0-0", "1.2.100", "1.3.0-1rc", True, None])
+    @pytest.mark.asyncio
+    async def test_stale_or_ambiguous_release_cannot_authorize_a_write(self, config, release):
+        cli = VerusCLI(config)
+        info = {"version": 2000753, "testnet": True, "chainid": VRSCTEST_CHAIN_ID,
+                "blocks": 5, "longestchain": 5, "connections": 1}
+        cli.getinfo = AsyncMock(side_effect=[
+            {**info, "VRSCversion": "1.3.0-2"},
+            {**info, "VRSCversion": release},
+        ])
+        await cli._verify_daemon_version()
+        with pytest.raises(VerusVersionError):
+            await cli.verify_mutation_readiness()
 
     @pytest.mark.asyncio
     async def test_verify_daemon_version_rejects_missing_version(self, config):
@@ -247,21 +262,36 @@ class TestVerusCLI:
     async def test_verify_daemon_rejects_mainnet_or_unproven_network(self, config):
         cli = VerusCLI(config)
         cli.getinfo = AsyncMock(return_value={
-            "VRSCversion": "1.2.17-6",
+            "VRSCversion": "1.3.0-1",
             "testnet": False,
         })
         with pytest.raises(VerusNetworkError, match="Testnet"):
             await cli._verify_daemon_version()
 
-        cli.getinfo = AsyncMock(return_value={"VRSCversion": "1.2.17-6"})
+        cli.getinfo = AsyncMock(return_value={"VRSCversion": "1.3.0-1"})
         with pytest.raises(VerusNetworkError, match="Testnet"):
             await cli._verify_daemon_version()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("extra", [{}, {"chainid": "another-test-chain"}])
+    async def test_require_vrsctest_at_startup_and_before_writes(self, config, extra):
+        cli = VerusCLI(config)
+        info = {"VRSCversion": "1.3.0-1", "testnet": True, "blocks": 5,
+                "longestchain": 5, "connections": 1}
+        cli.getinfo = AsyncMock(side_effect=[{**info, **extra}, {**info, "chainid": VRSCTEST_CHAIN_ID},
+                                             {**info, **extra}])
+        with pytest.raises(VerusNetworkError, match="chain ID"):
+            await cli._verify_daemon_version()
+        await cli._verify_daemon_version()
+        with pytest.raises(VerusNetworkError, match="chain ID"):
+            await cli.verify_mutation_readiness()
 
     @pytest.mark.asyncio
     async def test_mutation_readiness_requires_synced_connected_testnet(self, config):
         cli = VerusCLI(config)
         ready = {
-            "VRSCversion": "1.2.17-6",
+            "VRSCversion": "1.3.0-1",
+            "chainid": VRSCTEST_CHAIN_ID,
             "testnet": True,
             "blocks": 100,
             "longestchain": 100,
@@ -449,14 +479,14 @@ class TestVerusDeFiManager:
         mock_cli.z_getoperationstatus = AsyncMock(return_value=[{
             "id": "opid-convert",
             "status": "success",
-            "result": {"txid": "conv_txid_789"},
+            "result": {"txid": "ab" * 32},
         }])
 
         result = await defi.convert(
             "VRSC", "tBTC.vETH", 10.0, via="Floralis", poll_interval=0, max_polls=1
         )
         assert result.success
-        assert result.txid == "conv_txid_789"
+        assert result.txid == "ab" * 32
         assert result.opid == "opid-convert"
         assert result.confirmed is True
 
@@ -482,26 +512,35 @@ class TestVerusDeFiManager:
         """definecurrency returns hex → signrawtransaction → sendrawtransaction."""
         mock_cli.definecurrency = AsyncMock(return_value={"hex": "0100deadbeef"})
         mock_cli.call = AsyncMock(side_effect=[
-            make_cli_result("signrawtransaction", {"hex": "0100deadbeefsigned", "complete": True}),
-            make_cli_result("sendrawtransaction", "final_txid_999"),
+            make_cli_result("signrawtransaction", {"hex": "0100deadbeef00", "complete": True}),
+            make_cli_result("sendrawtransaction", "ab" * 32),
         ])
 
         result = await defi.launch_currency({"name": "TestToken", "options": 32})
         assert result.success
-        assert result.txid == "final_txid_999"
+        assert result.txid == "ab" * 32
         # Verify sign+send were called
         assert mock_cli.call.call_count == 2
         calls = [c.args[0] for c in mock_cli.call.call_args_list]
         assert calls == ["signrawtransaction", "sendrawtransaction"]
 
     @pytest.mark.asyncio
-    async def test_launch_currency_skips_broadcast_when_txid_present(self, defi, mock_cli):
-        """If definecurrency already returns a txid, skip sign+send."""
-        mock_cli.definecurrency = AsyncMock(return_value={"txid": "already_broadcast"})
-
+    async def test_launch_currency_does_not_trust_txid_only(self, defi, mock_cli):
+        mock_cli.definecurrency = AsyncMock(return_value={"txid": "ab" * 32})
+        mock_cli.call = AsyncMock()
         result = await defi.launch_currency({"name": "TestToken", "options": 32})
-        assert result.success
-        assert result.txid == "already_broadcast"
+        assert not result.success
+        mock_cli.call.assert_not_awaited()
+
+    @pytest.mark.parametrize("signed", [{"hex": "aa"}, {"complete": False, "hex": "aa"},
+                                        {"complete": True}, {"complete": True, "hex": "zz"}, None])
+    @pytest.mark.asyncio
+    async def test_launch_rejects_incomplete_signatures(self, defi, mock_cli, signed):
+        mock_cli.definecurrency = AsyncMock(return_value={"hex": "aa"})
+        mock_cli.call = AsyncMock(return_value=make_cli_result("signrawtransaction", signed))
+        result = await defi.launch_currency({"name": "TestToken", "options": 32})
+        assert not result.success
+        mock_cli.call.assert_awaited_once_with("signrawtransaction", ["aa"])
 
 
 # ---------------------------------------------------------------------------
@@ -652,7 +691,7 @@ class TestVerusBlockchainAgent:
         agent.state = VerusAgentState.IDLE
         agent.start_time = datetime.now()
         agent.cli = MagicMock()
-        agent.cli.daemon_version = "1.2.17-6"
+        agent.cli.daemon_version = "1.3.0-1"
         agent.cli.avg_latency_ms = 5.0
         agent.cli.call_count = 10
         agent.login_manager = MagicMock()

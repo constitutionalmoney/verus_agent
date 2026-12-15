@@ -13,8 +13,8 @@ separate and are not evidence of current wallet interoperability.
 
 Identity Update, User Data, Data Packet and App Encryption routes are gated by
 Mobile's experimental-deeplinks setting. App Encryption remains blocked from
-local task activation. Verified source rejects tagged and Sapling invoice
-paths even though the upstream primitives can represent them.
+local task activation. Mobile v1.1.1 validates invoice tags and rejects
+Sapling invoice destinations.
 
 No helper result proves payment, gift-card funding/claim, identity ownership,
 transaction confirmation or user consent. Runtime activation policy remains
@@ -24,8 +24,8 @@ separate. Never log or publish gift-card links, secret material or user data.
 from __future__ import annotations
 
 import base64
+import binascii
 import json
-import logging
 import os
 import secrets
 import time
@@ -36,7 +36,6 @@ from urllib.parse import quote, urlencode, urlparse
 
 from verus_agent.config import APP_NAMESPACE, VERUS_MOBILE_WALLET_CAPABILITIES, app_vdxf_key
 
-logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -48,6 +47,95 @@ VDXF_AGENT_PRODUCT = app_vdxf_key("product.name")
 # Verus Mobile deep-link scheme
 VRSC_URI_SCHEME = "vrsc"
 GENERIC_REQUEST_URI_PREFIX = "verus://1/"
+_DEEPLINKS = VERUS_MOBILE_WALLET_CAPABILITIES["deeplinks"]
+_EXPERIMENTAL = frozenset(_DEEPLINKS["experimental_setting_required_for"])
+_DETAILS = _EXPERIMENTAL | {
+    "AuthenticationRequest", "VerusPayInvoiceDetails", "CreateWalletBackupDetails",
+    "ProvisionIdentityDetails", "SpendableKeyDetails",
+}
+_OPTIONALLY_SIGNED = {"VerusPayInvoiceDetails", "CreateWalletBackupDetails", "SpendableKeyDetails"}
+
+
+def _detail_errors(details: list[str]) -> list[str]:
+    """Check declared detail order against Mobile's pinned ID client."""
+    if not isinstance(details, list) or not details or not all(
+        isinstance(d, str) and d in _DETAILS for d in details
+    ):
+        return ["Declare supported Mobile v1.1.1 details. Custom transaction templates are unsupported."]
+    errors = []
+    backup = "CreateWalletBackupDetails"
+    auth = "AuthenticationRequest"
+    for kind in (backup, auth, "ProvisionIdentityDetails", "AppEncryptionRequest"):
+        if details.count(kind) > 1:
+            errors.append(f"Only one {kind} is permitted.")
+    if backup in details and details[0] != backup:
+        errors.append("Wallet backup must be first.")
+    if auth in details and details.index(auth) != int(details[0] == backup):
+        errors.append("Authentication must be first or immediately after wallet backup.")
+    for kind in ("ProvisionIdentityDetails", "AppEncryptionRequest"):
+        if kind in details and (auth not in details or details.index(auth) > details.index(kind)):
+            errors.append(f"{kind} requires earlier authentication.")
+    actions = [d for d in details if d in ("VerusPayInvoiceDetails", "IdentityUpdateRequest")]
+    if actions and (len(actions) != 1 or actions[0] != details[-1]):
+        errors.append("Choose at most one invoice or identity update and put it last.")
+    return errors
+
+
+def review_request(
+    detail_types: list[str], *, testnet: bool, signed: bool, app_or_delegator: bool = False,
+    credential_mode: str = "", encrypted_response: bool = False, packet_mode: str = "",
+    app_encryption_recipient: bool = False, height: int | None = None,
+    expiry_height: int | None = None,
+) -> dict[str, Any]:
+    """Review declarations only. Never accept payloads, private data or keys here."""
+    errors = _detail_errors(detail_types)
+    if not isinstance(detail_types, list) or not all(isinstance(d, str) for d in detail_types):
+        raise ValueError("detail_types must be a list of names")
+    if any(type(v) is not bool for v in (
+        testnet, signed, app_or_delegator, encrypted_response, app_encryption_recipient
+    )):
+        raise ValueError("Request flags must be booleans")
+    if not testnet:
+        errors.append("Use VRSCTEST consistently in the envelope, signer and details.")
+    kinds = set(detail_types)
+    if not signed and (app_or_delegator or kinds - _OPTIONALLY_SIGNED):
+        errors.append("The envelope must be signed.")
+    if "UserDataRequest" in kinds:
+        if credential_mode != "CREDENTIAL/FULL_DATA":
+            errors.append("Mobile v1.1.1 requires CREDENTIAL/FULL_DATA. Never expand a partial request.")
+        if not encrypted_response:
+            errors.append("User Data requires envelope encryptResponseToAddress.")
+    if "DataPacketRequest" in kinds and packet_mode != "FOR_USERS_SIGNATURE":
+        errors.append("Request a user signature. Packet transmittal is unsupported.")
+    if "AppEncryptionRequest" in kinds:
+        if not app_encryption_recipient:
+            errors.append("App Encryption requires detail encryptResponseToAddress.")
+        errors.append("App Encryption task activation remains blocked by agent policy.")
+    if "IdentityUpdateRequest" in kinds and expiry_height is not None:
+        if not (type(height) is int and type(expiry_height) is int
+                and 0 <= height and height + 4 <= expiry_height < 500_000_000):
+            errors.append("Identity expiry needs a verified height and at least four blocks remaining.")
+    return {
+        "errors": errors,
+        "requires_experimental_deeplinks": bool(kinds & _EXPERIMENTAL),
+        "wallet_release": VERUS_MOBILE_WALLET_CAPABILITIES["release"]["current"],
+        "scope": "Declared plan only. No payload, signature, wallet approval or chain state verified.",
+        "knowledge_topic": "qr",
+    }
+
+
+def _payload_error(payload: str) -> str:
+    if not isinstance(payload, str) or not payload:
+        return "compact_payload is required"
+    if len(GENERIC_REQUEST_URI_PREFIX) + len(payload) >= _DEEPLINKS["mobile_url_length_must_be_less_than"]:
+        return "The complete Mobile deeplink must be shorter than 2046 characters"
+    try:
+        raw = base64.b64decode(payload + "=" * (-len(payload) % 4), altchars=b"-_", validate=True)
+        if base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") == payload:
+            return ""
+    except (ValueError, binascii.Error):
+        pass
+    return "compact_payload must be canonical unpadded Base64URL, without a URI prefix"
 
 
 # ---------------------------------------------------------------------------
@@ -205,7 +293,6 @@ class VerusMobileHelper:
             qr_data=uri,
         )
 
-        logger.debug("Generated VerusPay URI: %s", uri)
         return result
 
     # ------------------------------------------------------------------
@@ -281,10 +368,6 @@ class VerusMobileHelper:
             qr_data=qr_data,
         )
 
-        logger.debug(
-            "Generated LoginConsentRequest: challenge=%s, agent=%s",
-            challenge_id, agent,
-        )
         return result
 
     # ------------------------------------------------------------------
@@ -482,15 +565,18 @@ class VerusMobileHelper:
         Format:
             verus://1/<compact payload>
         """
-        payload = (compact_payload or "").strip()
-        if not payload:
+        payload = compact_payload
+        error = _payload_error(payload)
+        if not error and detail_types is not None:
+            error = " ".join(_detail_errors(detail_types))
+        if error:
             return MobileLinkResult(
                 operation="generic_request_link",
                 success=False,
-                error="compact_payload is required",
+                error=error,
             )
 
-        if response_endpoint:
+        if response_endpoint != "":
             endpoint_error = self.validate_response_endpoint(
                 response_endpoint, allow_insecure_http=allow_insecure_http
             )
@@ -506,7 +592,8 @@ class VerusMobileHelper:
             "format": "GenericRequest",
             "uri_prefix": GENERIC_REQUEST_URI_PREFIX,
             "detail_types": detail_types or [],
-            "requires_experimental_deeplinks": bool(requires_experimental),
+            "requires_experimental_deeplinks": bool(requires_experimental or _EXPERIMENTAL.intersection(detail_types or [])),
+            "payload_verified": False,
             "legacy_formats_still_supported": True,
             "wallet_release": VERUS_MOBILE_WALLET_CAPABILITIES["release"]["current"],
             "wallet_review_required": True,
@@ -515,7 +602,7 @@ class VerusMobileHelper:
             data["legacy_fallback_uri"] = legacy_fallback_uri
         if response_endpoint:
             data["response_endpoint"] = response_endpoint
-            data["insecure_http_explicitly_enabled"] = bool(allow_insecure_http)
+            data["insecure_http_explicitly_enabled"] = allow_insecure_http is True
 
         return MobileLinkResult(
             operation="generic_request_link",
@@ -551,9 +638,8 @@ class VerusMobileHelper:
     ) -> MobileLinkResult:
         """Wrap an already encoded UserDataRequest payload.
 
-        The wallet presents requested scopes/credential details and lets the
-        user selectively respond. This helper does not build protocol payloads,
-        inspect credentials, or imply wallet approval.
+        Mobile v1.1.1 reviews full credential requests. Never silently expand
+        a partial request. This helper does not inspect or approve credentials.
         """
 
         result = self.generate_generic_request_link(
@@ -565,8 +651,8 @@ class VerusMobileHelper:
         )
         if result.success:
             result.operation = "user_data_request_link"
-            result.data["selective_response"] = True
-            result.data["signed_validated_response"] = True
+            result.data["credential_mode"] = "CREDENTIAL/FULL_DATA"
+            result.data["signed_encrypted_response_required"] = True
         return result
 
     def generate_data_packet_request_link(
@@ -595,11 +681,19 @@ class VerusMobileHelper:
     ) -> str:
         """Return an error string when a response endpoint violates policy."""
 
-        parsed = urlparse(endpoint)
-        if parsed.scheme == "https" and parsed.netloc:
+        if not isinstance(endpoint, str):
+            return "Invalid response_endpoint"
+        try:
+            parsed = urlparse(endpoint)
+            if (not parsed.hostname or parsed.username is not None or parsed.fragment
+                    or parsed.port == 0 or "\\" in endpoint or any(c.isspace() or ord(c) < 32 for c in endpoint)):
+                return "Invalid response_endpoint"
+        except (ValueError, TypeError):
+            return "Invalid response_endpoint"
+        if parsed.scheme == "https":
             return ""
         if (
-            allow_insecure_http
+            allow_insecure_http is True
             and self.insecure_http_environment_enabled
             and parsed.scheme == "http"
             and parsed.netloc
@@ -620,7 +714,7 @@ class VerusMobileHelper:
         """Generate a GenericRequest deeplink for AppEncryptionRequest."""
         result = self.generate_generic_request_link(
             compact_payload=compact_payload,
-            detail_types=["AppEncryptionRequest"],
+            detail_types=["AuthenticationRequest", "AppEncryptionRequest"],
             requires_experimental=True,
             legacy_fallback_uri=legacy_fallback_uri,
         )

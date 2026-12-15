@@ -36,7 +36,7 @@ def test_release_channels_are_distinct_and_links_use_current_release():
     assert store["as_of"] == "2026-10-15"
     assert store["content"].splitlines()[0] == "# Verus Mobile v1.1.0-21"
     assert helper.get_mobile_capabilities()["knowledge"]["path"] == get_knowledge("mobile")["path"]
-    assert helper.generate_generic_request_link("synthetic-payload").data["wallet_release"] == release["current"]
+    assert helper.generate_generic_request_link("c3ludGhldGlj").data["wallet_release"] == release["current"]
 
 
 @pytest.mark.asyncio

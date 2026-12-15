@@ -208,7 +208,7 @@ async def test_agent_write_requires_approval_and_replays_from_outbox(tmp_path) -
     )
     agent.cli.verify_mutation_readiness = AsyncMock(return_value={
         "network": "testnet",
-        "version": "1.2.17-6",
+        "version": "1.3.0-1",
         "blocks": 100,
         "longestchain": 100,
         "connections": 4,

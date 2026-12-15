@@ -16,11 +16,10 @@ details, or unpublished/reconstruction-enabling intellectual property.
 - VRSCTEST is the only accepted network. Mainnet configuration is rejected.
 - The built-in activation stage is `read_only`. Swarm registration, MCP,
   marketplace, IP protection, and swarm security default off.
-- Initialization fails closed unless `getinfo` positively reports Testnet and
-  its revision-bearing daemon version is at least the verified floor
-  `1.2.17-6`. The source is the official
-  [`v1.2.17-6` release](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.2.17-6),
-  checked 2026-08-26. Re-verify it before live work.
+- Initialization requires `getinfo.testnet` to be true, the VRSCTEST `chainid`, and `VRSCversion`
+  at least [1.3.0-1](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-1),
+  verified 2026-12-15. Numeric `version` alone cannot prove the Verus release.
+  See [the December 17 deadline and restoration status](knowledge/PROTOCOL_V1.3.md).
 - Every new mutation re-checks Testnet, the version floor, peer connectivity,
   and synchronization immediately before dispatch.
 - Raw RPC dispatch is limited to reviewed read-only methods. Every other RPC
@@ -86,8 +85,7 @@ applies to reads and writes. Existing blockchain records retain their original k
 For optional swarm registration, set `VERUS_SWARM_REGISTRATION_ENABLED=true`
 and point `VERUS_SWARM_COORDINATOR_URL` to your coordinator. The WebSocket
 setting is `VERUS_SWARM_WS_URL`. Update existing launch scripts to use these
-setting names. Python callers that define a PBaaS chain can use
-`VerusDeFiManager.define_pbaas_chain(chain_name=..., controller_identity=...)`.
+setting names. PBaaS and currency launch prototypes remain blocked.
 
 ## Read-only runner
 
@@ -112,6 +110,27 @@ Do not place approval records or secrets in `--params-json`. Mutation approval
 is supplied only by an untracked local file and must match the task ID,
 capability, network, idempotency key, RPC method, and short validity window.
 
+## Offline builder reviews
+
+Use the [QR guide](knowledge/QR_REQUESTS.md), [currency reference](knowledge/CURRENCY_OPTIONS.md)
+and [file-by-file comparison](docs/QR_SOURCE_REVIEW.md) to select a workflow.
+The following checks run without a wallet or daemon.
+
+```python
+from verus_agent.currency_review import review_currency
+from verus_agent.mobile import review_request
+
+token = review_currency({"name": "Synthetic", "options": 40, "idregistrationfees": "1"})
+plan = review_request(["IdentityUpdateRequest"], signed=True, testnet=True,
+                      height=100, expiry_height=105)
+```
+
+The corresponding read-only tasks are `verus.currency.review` (pass
+`definition`) and `verus.mobile.review_request` (pass `detail_types` and the
+keyword arguments above). Check `errors` even when task dispatch succeeds.
+These checks cover draft structure. They cannot verify a signature, resolve
+chain state, activate a wallet or submit a transaction.
+
 ## Verus developer knowledge and Mobile v1.1.1
 
 The [knowledge index](knowledge/INDEX.md) and [Mobile v1.1.1 guide](knowledge/MOBILE_V1.1.1.md)
@@ -132,8 +151,8 @@ reference = get_knowledge("mobile")  # use "mobile_store" for the October snapsh
 The read-only `verus.knowledge.get` task capability returns the same content.
 Mobile helpers wrap already encoded Testnet payloads; they do not sign,
 simulate wallet approval, or prove on-chain completion. See
-[`verus-mobile-integration.md`](verus-mobile-integration.md). Compatibility
-research is not a claim of tested 1.2.18 interoperability or a daemon-floor change.
+[`verus-mobile-integration.md`](verus-mobile-integration.md). The earlier
+1.2.18 research is historical. Live interoperability remains unverified.
 
 ## Validation lanes
 
@@ -155,7 +174,7 @@ pytest -m upstream_contract
 Set `VERUS_TYPESCRIPT_PRIMITIVES_ROOT` to use a separately inspected checkout
 outside this repository without copying or linking it into the package.
 
-A zero exit with all three tests skipped is not upstream validation. Active CI
+An all-skipped run provides no upstream validation. Active CI
 checks out the upstream repository before running this lane. External Testnet
 smoke is a separate manual GitHub workflow with an environment approval gate;
 it is not a unit test.

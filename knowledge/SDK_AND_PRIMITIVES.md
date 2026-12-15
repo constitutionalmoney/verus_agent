@@ -1,7 +1,72 @@
-# SDK commits and VerusCoin 1.2.18 compatibility work
+# SDK commits, wallet pins and daemon compatibility
 
 Mobile v1.1.1 dependencies reviewed 2026-11-15. The October source and daemon
 compatibility record follows below. Prefer full commit pins to package labels.
+
+## December 15, 2026 builder snapshot
+
+These projects resolve different dependency graphs. Pin a complete set, including
+transitive copies. Distinct class instances can fail wallet or client
+`instanceof` checks. See [QR interoperability](QR_REQUESTS.md) and the
+[current daemon policy](PROTOCOL_V1.3.md). These are static source comparisons.
+
+| Source | verusid-ts-client | verusd-rpc-ts-client | verus-typescript-primitives |
+|---|---|---|---|
+| [Meyse pnpm lock](https://github.com/Meyse/verus-identity-update-qr-creator-main/blob/8d8fe16da54140c88d21799b32edeb7b84e5c781/pnpm-lock.yaml) | `e90be5cdabbe6a5917f0920d7c5d677161dad961` | `f3dcd552d6940422e875f8f657ee3d8e2097b37b` | `4e086099d9f0ee91e198c890a06b6caff046052e` |
+| [BuildWithDreams Yarn lock](https://github.com/BuildWithDreams/verus-identity-update-qr-creator-main/blob/ea8621e2e17db7851fa3e9b74ca2fb046feae2d6/yarn.lock) | `cc125b540224bcc29a3eae763c1057389df77534` | `fff4dd8bd94432cd050ec41c5535a1f0233e5178` | `d5e3068021cfa83e3aae489403f4d63aad0c1a6c` |
+| Official repository heads reviewed independently | [249b42d](https://github.com/VerusCoin/verusid-ts-client/blob/249b42de8da823318e8b20a4eaf515f9e8e3e68b/package.json) | [9bb5481](https://github.com/VerusCoin/verusd-rpc-ts-client/blob/9bb548138948b2694fcf329f46bb702c0a2bae15/package.json) | [a89f59a](https://github.com/VerusCoin/verus-typescript-primitives/blob/a89f59a21f4735a9014a7a3a6c64b5d509b0d096/src/vdxf/classes/appencryption/AppEncryptionRequestDetails.ts) |
+
+- The December ID client pins the December primitives but still requests
+  RPC client `f3dcd55`. The RPC head changes its primitives pin. Keep
+  the recorded wallet and example locks separate from these upstream heads.
+- The December primitives use `secondaryDerivationID`,
+  `hasSecondaryDerivationID()` and JSON `secondaryderivationid`. The
+  QR builders and Mobile pin use `derivationID`. Map only at a versioned
+  boundary before signing. Check the presence flag and secondary index after
+  decoding on both sides. An ignored old property can change derivation
+  scope. Never rewrite an already signed envelope.
+- The December [ID client](https://github.com/VerusCoin/verusid-ts-client/blob/249b42de8da823318e8b20a4eaf515f9e8e3e68b/src/VerusIdInterface.ts)
+  adds separate app authorization and delegated verification surfaces. For
+  compatible clients see the [handshake](https://github.com/VerusCoin/verusid-ts-client/blob/249b42de8da823318e8b20a4eaf515f9e8e3e68b/src/authorization/handshake.ts)
+  and [grant checks](https://github.com/VerusCoin/verusid-ts-client/blob/249b42de8da823318e8b20a4eaf515f9e8e3e68b/src/authorization/grants.ts).
+  Use `verifyAppAuthorizationResponse` against the original request and user,
+  `verifyDelegatedGenericRequest` for a delegated action with fresh authority
+  and scope checks, and `verifyAuthenticationStorageResponse` for encrypted
+  storage discovery. Require a complete grant, expiry or an appropriate
+  freshness check, and current control. Never combine unrelated grants.
+  These APIs do not add a validator to the November wallet or activate
+  delegation, signing or storage access here.
+
+### RPC argument and response checks
+
+The December [RPC client](https://github.com/VerusCoin/verusd-rpc-ts-client/blob/9bb548138948b2694fcf329f46bb702c0a2bae15/src/VerusdRpcInterface.ts#L130-L234)
+wraps results. Check errors before reading `result`. Its `request` overload
+takes one request or an array. A custom single-request override needs a
+separate batch override for arrays. Match each reply by ID, reject duplicate
+or missing IDs and retry only safe reads. Keep dependent reads and writes
+ordered. Check the selected endpoint for batch support.
+
+- For one read-only [estimate](https://github.com/VerusCoin/verus-typescript-primitives/blob/a89f59a21f4735a9014a7a3a6c64b5d509b0d096/src/api/classes/EstimateConversion/EstimateConversionRequest.ts)
+  use `client.estimateConversion({ currency, amount, convertto, via })`.
+  Omit `via` for a direct route. The [daemon](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/rpc/pbaasrpc.cpp#L7420-L7461)
+  accepts one object or an array for the same basket. Multiple conversions
+  in that one parameter are different from a JSON-RPC batch. Reject missing
+  or nonnumeric output. Compare actual input and output IDs to the route.
+- For [identity history by key](https://github.com/VerusCoin/verus-typescript-primitives/blob/a89f59a21f4735a9014a7a3a6c64b5d509b0d096/src/api/classes/GetIdentityContent/GetIdentityContentRequest.ts),
+  resolve the qualified name through [getvdxfid](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/rpc/misc.cpp#L1623-L1648).
+  Pass the unbound `vdxfid` as the sixth argument to
+  `getIdentityContent(subject, 0, 0, false, 0, vdxfid)`.
+  [The daemon binds the key](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/rpc/pbaasrpc.cpp#L17755-L17919)
+  and returns the aggregate in [identity.contentmultimap](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/core_write.cpp#L1815-L1848).
+  A project using qualified lookups needs both read methods. The agent's
+  single-value storage readers reject multiple matches. Use `getidentity`
+  for the current UTXO before preparing a replacement.
+- Keep [identity updates](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/rpc/pbaasrpc.cpp#L16203-L16262)
+  and definitions as JSON objects, [send outputs](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/rpc/pbaasrpc.cpp#L11234-L11243)
+  and [operation ID filters](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/wallet/rpcwallet.cpp#L7076-L7110)
+  as arrays. Serialize structured values once at the subprocess boundary.
+  A send must return an operation ID. Require the matching terminal success
+  and a 32-byte transaction ID. Verify inclusion separately.
 
 ## Mobile v1.1.1 dependency set
 
@@ -49,8 +114,8 @@ Both client manifests pin primitives `3ffa9d77...`; the ID client also pins
 RPC client `e8ea8c21...` and BitGoJS
 `2d3240429b7664fb01ca3f0f9e1c2b6da803f68d`. Mobile's available `-20`
 lockfile agrees on these three Verus library pins. Use exact reviewed commits
-and a lockfile in a consuming TypeScript project. This change installs no JS
-dependencies and does not change the Python daemon floor (`1.2.17-6`).
+and a lockfile in a consuming TypeScript project. The October runtime floor was
+`1.2.17-6`. The [December policy](PROTOCOL_V1.3.md) supersedes it.
 
 ## Locate the primitives compatibility update
 
@@ -84,7 +149,7 @@ using new serializers; review persisted payloads, hashes and signatures first.
 
 ## ID client migration
 
-[Current implementation](https://github.com/VerusCoin/verusid-ts-client/blob/933e8f8da1a51b99ba7533701dddb9914b7a06b7/src/VerusIdInterface.ts)
+[October implementation](https://github.com/VerusCoin/verusid-ts-client/blob/933e8f8da1a51b99ba7533701dddb9914b7a06b7/src/VerusIdInterface.ts)
 provides `createGenericRequest`, `createGenericResponse`, `signGenericRequest`,
 `signGenericResponse`, `verifyGenericRequest` and `verifyGenericResponse`.
 Old login and standalone invoice helpers are deprecated in favor of typed
@@ -138,8 +203,8 @@ explain these source changes:
 [June fee3d2b2](https://github.com/VerusCoin/verusd-rpc-ts-client/commit/fee3d2b217c2b3b9f63da4527bb852e1cbc5edf2)
 adds `getIdentitiesWithAddress`. March changes add API authentication and
 transport overrides; `APIAuthData` and `RPCRequestOverride` are exported.
-Use [current implementation](https://github.com/VerusCoin/verusd-rpc-ts-client/blob/e8ea8c21f8a3d845e20189440dcd820d16f00891/src/VerusdRpcInterface.ts)
-instead of inventing signed-header/body formats. Never record actual auth data.
+Use the matching transport for the locked client. The [October implementation](https://github.com/VerusCoin/verusd-rpc-ts-client/blob/e8ea8c21f8a3d845e20189440dcd820d16f00891/src/VerusdRpcInterface.ts)
+documents the earlier signed-header and body formats. Never record actual auth data.
 
 ## Typed offline request preparation
 
@@ -226,9 +291,10 @@ one encrypted descriptor and flag 1024; a flag does not perform encryption.
 Review fixed-byte round trips, fresh parser/failure behavior, falsy ordinals,
 multi-detail offsets, signature hashes, MMR vectors, response encryption,
 positional omissions and RPC unions. Then, with separate explicit authority,
-validate on exact Testnet daemon 1.2.18 and Mobile store build/device.
+validate on a qualified Testnet daemon at or above the [current floor](PROTOCOL_V1.3.md)
+and the intended Mobile build and device.
 
-Local `tests/test_primitives_upstream_contract.py` only checks three source
-strings (FQN content maps, remove actions 3/4, optional auth request ID). It
+Local `tests/test_primitives_upstream_contract.py` checks source strings for
+FQN maps, remove actions 3/4, optional auth IDs and QR transport constants. It
 does not establish those binary contracts or daemon compatibility. A skipped
 contract lane is not a pass. No knowledge claim upgrades this lane's evidence.

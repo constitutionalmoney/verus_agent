@@ -1,7 +1,7 @@
 # Structuring Verus DREAM applications
 
-Architecture checked 2026-10-15; wallet integration notes refreshed
-2026-11-15. Source facts come from the official
+Architecture checked 2026-10-15. Builder notes refreshed 2026-12-15.
+Source facts come from the official
 [DREAM model](https://verus.io/dream), [developer start page](https://verus.io/build/start),
 and the pinned libraries in [SDK and primitives](SDK_AND_PRIMITIVES.md).
 
@@ -36,6 +36,13 @@ Separate permission to authenticate, disclose data, sign a statement, pay,
 update an identity, and delegate authority.
 
 ## Request lifecycle
+
+Start with the [QR decision guide](QR_REQUESTS.md). Check the declared plan
+offline with `verus.mobile.review_request`. The Valu lab's partial credential
+flow and BuildWithDreams transaction template do not establish Mobile v1.1.1
+support. If a narrower disclosure cannot work, stop and explain the limitation.
+For currency projects, review [definition options](CURRENCY_OPTIONS.md) and
+[the mandatory daemon upgrade](PROTOCOL_V1.3.md) independently of login.
 
 1. Define one bounded action, requesting app identity, expected Testnet system,
    minimum scopes, response identity policy and expiry.

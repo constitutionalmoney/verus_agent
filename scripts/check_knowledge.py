@@ -33,7 +33,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wheel", action="store_true")
     args = parser.parse_args()
-    documents = [ROOT / "README.md", ROOT / "verus-mobile-integration.md"]
+    documents = [ROOT / "README.md", ROOT / "verus-mobile-integration.md",
+                 ROOT / "AGENTS.md", ROOT / "docs/QR_SOURCE_REVIEW.md"]
     documents += sorted((ROOT / "knowledge").glob("*.md"))
     for document in documents:
         for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", document.read_text(encoding="utf-8")):
@@ -85,7 +86,7 @@ def main() -> int:
         wheel, = (stage / "dist").glob("*.whl")
         with zipfile.ZipFile(wheel) as archive:
             names = set(archive.namelist())
-            expected = {"verus_agent/knowledge.py"}
+            expected = {"verus_agent/knowledge.py", "verus_agent/currency_review.py", "verus_agent/mobile.py"}
             expected.update("verus_agent/" + p for p in public_files if p.startswith("knowledge/"))
             validate_wheel_contents(names, expected, excluded)
             # Inspect retrieval from the zipped package, outside the source checkout.
@@ -95,6 +96,11 @@ def main() -> int:
                  "sys.exit('Knowledge loaded outside wheel') if '.whl' not in verus_agent.__file__ else None; "
                  "from verus_agent.knowledge import KNOWLEDGE_TOPICS, get_knowledge; "
                  "[get_knowledge(t) for t in KNOWLEDGE_TOPICS]; "
+                 "from verus_agent.currency_review import review_currency; "
+                 "from verus_agent.mobile import review_request; "
+                 "checks = [review_currency(dict(name='Sample', options=32)), "
+                 "review_request(['IdentityUpdateRequest'], signed=True, testnet=True)]; "
+                 "sys.exit('Offline wheel review failed') if any(r['errors'] for r in checks) else None; "
                  "print(f'All {len(KNOWLEDGE_TOPICS)} wheel topics readable offline.')"],
                 cwd=stage.parent, env=environment, capture_output=True, text=True,
             )

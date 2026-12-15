@@ -31,6 +31,7 @@ from verus_agent.config import (
     APP_NAMESPACE,
     VerusConfig,
 )
+from verus_agent.currency_review import review_currency
 from verus_agent.defi import VerusDeFiManager
 from verus_agent.ip_protection import VerusIPProtection
 from verus_agent.login import VerusLoginManager
@@ -42,7 +43,7 @@ from verus_agent.mcp_client import (
     MCP_EXCLUSIVE_TOOLS,
     WRITE_CAPABILITIES as MCP_WRITE_CAPABILITIES,
 )
-from verus_agent.mobile import VerusMobileHelper
+from verus_agent.mobile import VerusMobileHelper, review_request
 from verus_agent.provenance import VerusProvenanceManager
 from verus_agent.reputation import VerusReputationSystem
 from verus_agent.runtime_policy import (
@@ -128,21 +129,19 @@ class VerusBlockchainAgent:
     """
     Verus Blockchain Specialist Agent with optional swarm integration.
 
-    Capabilities:
-        verus.identity.create   — Create a new VerusID
-        verus.identity.update   — Update VerusID data/permissions
-        verus.identity.vault    — Lock/unlock VerusID vault
-        verus.currency.launch   — Launch a new currency on Verus
-        verus.currency.convert  — Execute a DeFi conversion
-        verus.currency.send     — Send currency with optional conversion
+    Selected capabilities, subject to the activation profile and RPC policy:
+        verus.knowledge.get     — Read bundled developer guidance
+        verus.currency.review   — Check a synthetic currency definition
+        verus.mobile.review_request — Check a declared wallet request plan
         verus.currency.estimate — Estimate conversion output
-        verus.storage.store     — Store encrypted file on-chain
-        verus.storage.retrieve  — Retrieve stored file
+        verus.storage.retrieve  — Read one matching entry from identity history
         verus.login.authenticate — VerusID-based authentication
         verus.login.validate    — Validate a VerusID login session
-        verus.bridge.cross      — Execute Ethereum bridge crossing
         verus.market.monitor    — Monitor basket reserves and pricing
-        verus.cli.execute       — Execute arbitrary Verus CLI command
+        verus.cli.execute       — Dispatch an allowlisted read
+
+    Only verus.identity.update and verus.currency.send are eligible for
+    separately approved Testnet writes. Launch and conversion remain blocked.
 
     Usage::
 
@@ -649,6 +648,8 @@ class VerusBlockchainAgent:
         """Build the mapping from capability strings to handler methods."""
         self._capability_handlers = {
             "verus.knowledge.get": self._handle_knowledge_get,
+            "verus.currency.review": self._handle_currency_review,
+            "verus.mobile.review_request": self._handle_request_review,
             "verus.identity.get": self._handle_identity_get,
             "verus.identity.create": self._handle_identity_create,
             "verus.identity.update": self._handle_identity_update,
@@ -853,6 +854,9 @@ class VerusBlockchainAgent:
                 "txid": result.txid, "error": result.error}
 
     # --- Currency / DeFi handlers ---
+
+    async def _handle_currency_review(self, definition: dict) -> Dict[str, Any]:
+        return review_currency(definition)
 
     async def _handle_currency_launch(self, **params) -> Dict[str, Any]:
         self.state = VerusAgentState.EXECUTING_DEFI
@@ -1535,18 +1539,21 @@ class VerusBlockchainAgent:
     # ------------------------------------------------------------------
 
     async def _handle_defi_revenue_basket(self, **params) -> Dict[str, Any]:
-        """Create a revenue-sharing basket currency."""
+        """Draft a fractional basket with explicit contributions."""
         result = await self.defi_manager.create_revenue_basket(
             basket_name=params["basket_name"],
             controller_identity=params["controller_identity"],
             reserve_currencies=params.get("reserve_currencies"),
             reserve_weights=params.get("reserve_weights"),
             initial_supply=params.get("initial_supply", 1000.0),
+            initial_contributions=params.get("initial_contributions"),
+            min_preconvert=params.get("min_preconvert", 10.0),
+            max_preconvert=params.get("max_preconvert", 100000.0),
         )
         return {"success": result.success, "txid": result.txid, "error": result.error}
 
     async def _handle_defi_distribute_revenue(self, **params) -> Dict[str, Any]:
-        """Send revenue into a basket for distribution to token holders."""
+        """Request a conversion back to the sender. This does not distribute dividends."""
         result = await self.defi_manager.distribute_revenue(
             basket_name=params["basket_name"],
             amount=params["amount"],
@@ -1567,6 +1574,10 @@ class VerusBlockchainAgent:
             reserve_currencies=params.get("reserve_currencies"),
             reserve_weights=params.get("reserve_weights"),
             era_options=params.get("era_options"),
+            startup_nodes=params.get("startup_nodes"),
+            conversions=params.get("conversions"),
+            notaries=params.get("notaries"),
+            min_notaries_confirm=params.get("min_notaries_confirm"),
         )
         return {"success": result.success, "txid": result.txid, "error": result.error}
 
@@ -1670,14 +1681,19 @@ class VerusBlockchainAgent:
 
     async def _handle_mobile_generic_request_link(self, **params) -> Dict[str, Any]:
         """Generate a compact GenericRequest deeplink (verus://1/<payload>)."""
+        details = params.get("detail_types")
+        if not isinstance(details, list) or not details or "AppEncryptionRequest" in details:
+            raise ValueError("Declare supported request details. App Encryption remains blocked.")
         result = self.mobile_helper.generate_generic_request_link(
             compact_payload=params["compact_payload"],
-            detail_types=params.get("detail_types"),
+            detail_types=details,
             requires_experimental=params.get("requires_experimental", False),
             legacy_fallback_uri=params.get("legacy_fallback_uri", ""),
             response_endpoint=params.get("response_endpoint", ""),
             allow_insecure_http=params.get("allow_insecure_http", False),
         )
+        if not result.success:
+            raise ValueError(result.error)
         return {
             "success": result.success,
             "uri": result.uri,
@@ -1753,6 +1769,9 @@ class VerusBlockchainAgent:
             "data": result.data,
             "error": result.error,
         }
+
+    async def _handle_request_review(self, **params) -> Dict[str, Any]:
+        return review_request(**params)
 
     async def _handle_knowledge_get(self, topic: str = "index") -> Dict[str, Any]:
         """Read bundled public guidance; this handler performs no network IO."""

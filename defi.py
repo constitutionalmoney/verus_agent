@@ -14,15 +14,21 @@ References:
 from __future__ import annotations
 
 import logging
-import json
+import math
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from verus_agent.cli_wrapper import VerusCLI, VerusError
 from verus_agent.config import DEFAULT_TRADE_THRESHOLD
+from verus_agent.currency_review import CurrencyOption, review_currency
 
 logger = logging.getLogger("verus_agent.defi")
+
+
+def _is_hex(value: Any) -> bool:
+    return isinstance(value, str) and len(value) % 2 == 0 and bool(re.fullmatch(r"[A-Fa-f0-9]+", value))
 
 
 # ---------------------------------------------------------------------------
@@ -186,6 +192,8 @@ class VerusDeFiManager:
         via : str, optional
             Basket currency to route through (e.g. ``Floralis``).
         """
+        if type(amount) not in (float, int) or not math.isfinite(amount) or amount <= 0:
+            raise VerusError("The estimate input must be a positive finite amount")
         payload: Dict[str, Any] = {
             "currency": from_currency,
             "convertto": to_currency,
@@ -195,7 +203,9 @@ class VerusDeFiManager:
             payload["via"] = via
 
         raw = await self.cli.estimateconversion(payload)
-        estimated_out = raw.get("estimatedcurrencyout", 0.0) if isinstance(raw, dict) else float(raw)
+        estimated_out = raw.get("estimatedcurrencyout") if isinstance(raw, dict) else None
+        if type(estimated_out) not in (int, float) or not math.isfinite(estimated_out) or estimated_out < 0:
+            raise VerusError("Missing or invalid estimatedcurrencyout")
 
         return ConversionEstimate(
             from_currency=from_currency,
@@ -326,7 +336,11 @@ class VerusDeFiManager:
         poll_interval: float,
         max_polls: int,
     ) -> DeFiOperationResult:
-        operation_id = opid if isinstance(opid, str) else str(opid)
+        if not isinstance(opid, str) or not opid.strip():
+            return DeFiOperationResult(
+                operation=operation, success=False, error="Missing operation ID. Reconcile before retry.",
+            )
+        operation_id = opid
         status = await self.await_opid(
             operation_id,
             poll_interval=poll_interval,
@@ -335,16 +349,13 @@ class VerusDeFiManager:
         terminal = status.get("status")
         result = status.get("result") if isinstance(status.get("result"), dict) else {}
         txid = result.get("txid")
-        if terminal != "success" or not isinstance(txid, str) or not txid:
-            error_value = status.get("error")
-            if isinstance(error_value, dict):
-                error_value = error_value.get("message") or "operation failed"
+        if terminal != "success" or not _is_hex(txid) or len(txid) != 64:
             return DeFiOperationResult(
                 operation=operation,
                 success=False,
                 opid=operation_id,
                 confirmed=False,
-                error=str(error_value or f"operation ended with status '{terminal}'"),
+                error="Operation failed or has no verified transaction ID. Reconcile before retry.",
                 data={"output": output, "operation_status": terminal},
             )
         return DeFiOperationResult(
@@ -381,17 +392,7 @@ class VerusDeFiManager:
             The final operation status dict.  On success it contains
             ``{"status": "success", "result": {"txid": "..."}, ...}``.
         """
-        import asyncio
-
-        for _ in range(max_polls):
-            statuses = await self.cli.z_getoperationstatus([opid])
-            if statuses:
-                status = statuses[0]
-                if status.get("status") in ("success", "failed", "cancelled"):
-                    return status
-            await asyncio.sleep(poll_interval)
-
-        return {"status": "timeout", "id": opid}
+        return await self.cli.await_operation(opid, poll_interval=poll_interval, max_polls=max_polls)
 
     # ------------------------------------------------------------------
     # Currency launch
@@ -400,73 +401,43 @@ class VerusDeFiManager:
     async def launch_currency(
         self, definition: Dict[str, Any]
     ) -> DeFiOperationResult:
-        """
-        Launch a new currency on Verus (token or basket/liquidity pool).
+        """Low-level prototype only. Task activation and RPC grants remain blocked.
 
-        ``definecurrency`` returns a **raw hex transaction** — it does NOT
-        auto-broadcast.  This method completes the pipeline:
-        ``definecurrency`` → ``signrawtransaction`` → ``sendrawtransaction``.
-
-        Parameters
-        ----------
-        definition : dict
-            Currency definition per Verus ``definecurrency`` spec.
-            Must include ``name``, ``options``, ``currencies`` (for baskets), etc.
+        The v1.3.0-1 builder returns tx and hex, potentially partially signed.
+        A local transaction ID alone cannot establish broadcast or confirmation.
         """
         try:
-            # Step 1: definecurrency → returns raw hex
-            if hasattr(self.cli, "execute"):
-                resp = await self.cli.execute("definecurrency", json.dumps(definition))
-                raw = resp.get("result", resp)
-            else:
-                raw = await self.cli.definecurrency(definition)
-
-            # Extract hex — definecurrency may return {"hex": "..."} or a
-            # dict with a nested txid (test fixtures).
-            if isinstance(raw, dict):
-                hex_tx = raw.get("hex", "")
-                # If the fixture already has a txid, skip sign+send
-                if raw.get("txid"):
-                    return DeFiOperationResult(
-                        operation="launch_currency",
-                        success=True,
-                        txid=raw["txid"],
-                        data={"definition": definition},
-                    )
-            else:
-                hex_tx = str(raw)
-
-            if not hex_tx:
+            review = review_currency(definition)
+            if review["errors"]:
                 return DeFiOperationResult(
-                    operation="launch_currency",
-                    success=False,
-                    error="definecurrency returned empty hex",
-                    data={"definition": definition},
+                    operation="launch_currency", success=False,
+                    error=" ".join(review["errors"]), data={"review": review},
+                )
+            raw = await self.cli.definecurrency(definition)
+            hex_tx = raw.get("hex") if isinstance(raw, dict) else None
+            if not _is_hex(hex_tx):
+                return DeFiOperationResult(
+                    operation="launch_currency", success=False, error="Missing valid definition hex",
                 )
 
-            # Step 2: signrawtransaction → returns {"hex": signed, "complete": true}
-            sign_result = await self.cli.call("signrawtransaction", [hex_tx])
-            signed = sign_result.result
-            signed_hex = signed.get("hex", hex_tx) if isinstance(signed, dict) else str(signed)
-
-            if isinstance(signed, dict) and not signed.get("complete", True):
-                logger.warning("signrawtransaction incomplete for %s", definition.get("name"))
-
-            # Step 3: sendrawtransaction → returns txid
-            send_result = await self.cli.call("sendrawtransaction", [signed_hex])
-            txid = send_result.result if isinstance(send_result.result, str) else str(send_result.result)
-
-            logger.info("Currency '%s' launched: txid=%s", definition.get("name"), txid)
+            signed = (await self.cli.call("signrawtransaction", [hex_tx])).result
+            if not (isinstance(signed, dict) and signed.get("complete") is True
+                    and _is_hex(signed.get("hex"))):
+                return DeFiOperationResult(
+                    operation="launch_currency", success=False, error="Incomplete definition signature",
+                )
+            txid = (await self.cli.call("sendrawtransaction", [signed["hex"]])).result
+            if not _is_hex(txid) or len(txid) != 64:
+                return DeFiOperationResult(
+                    operation="launch_currency", success=False,
+                    error="Unverified broadcast outcome. Reconcile before retry.",
+                )
             return DeFiOperationResult(
-                operation="launch_currency",
-                success=True,
-                txid=txid,
-                data={"definition": definition},
+                operation="launch_currency", success=True, txid=txid, confirmed=False,
             )
-        except VerusError as exc:
-            logger.error("Currency launch failed: %s", exc)
+        except (VerusError, ValueError):
             return DeFiOperationResult(
-                operation="launch_currency", success=False, error=str(exc),
+                operation="launch_currency", success=False, error="Currency definition failed review or dispatch",
             )
 
     # ------------------------------------------------------------------
@@ -582,66 +553,27 @@ class VerusDeFiManager:
         initial_supply: float = 1000.0,
         min_preconvert: float = 10.0,
         max_preconvert: float = 100000.0,
+        initial_contributions: Optional[List[float]] = None,
     ) -> DeFiOperationResult:
+        """Draft a fractional token. A reserve purchase does not distribute dividends.
+
+        Provide explicit funding per reserve. Never infer contributions from
+        preconversion bounds or silently preallocate tokens to a controller.
+        The legacy controller_identity argument grants no authority. Resolve
+        the controlling ID from the basket name and parent before any launch.
         """
-        Create a basket currency for automated revenue sharing among agents.
-
-        The basket acts as a liquidity pool where:
-          - Revenue is sent to the basket as VRSC (or other reserve)
-          - Token holders automatically share in the revenue proportional
-            to their basket token holdings
-          - Agents that contribute value earn basket tokens
-
-        This implements Issue #9 §5.1: "Basket Currency for Revenue Sharing".
-
-        Parameters
-        ----------
-        basket_name : str
-            Name of the revenue-sharing basket (e.g., ``"Example.Revenue"``).
-        controller_identity : str
-            VerusID with authority over the basket (for governance).
-        reserve_currencies : list[str], optional
-            Reserve currencies (defaults to ``["VRSC"]``).
-        reserve_weights : list[float], optional
-            Weights for each reserve (must sum to ≤1.0).
-        initial_supply : float
-            Initial basket token supply.
-        min_preconvert / max_preconvert : float
-            Preconversion bounds.
-        """
-        reserves = reserve_currencies or ["VRSC"]
-        weights = reserve_weights or [1.0 / len(reserves)] * len(reserves)
-
-        if len(reserves) != len(weights):
-            return DeFiOperationResult(
-                operation="create_revenue_basket",
-                success=False,
-                error="reserve_currencies and reserve_weights must be same length",
-            )
-
-        # Build currency definition for a fractional (basket) currency
-        currencies_map = {}
-        for cur, wt in zip(reserves, weights):
-            currencies_map[cur] = wt
-
+        reserves = ["VRSCTEST"] if reserve_currencies is None else reserve_currencies
         definition = {
             "name": basket_name,
-            "options": 264,  # OPTION_FRACTIONAL=8 | OPTION_PBAAS=256
-            "currencies": list(currencies_map.keys()),
-            "conversions": [1.0] * len(reserves),
+            "options": int(CurrencyOption.FRACTIONAL | CurrencyOption.TOKEN),
+            "currencies": reserves,
             "minpreconversion": [min_preconvert] * len(reserves),
             "maxpreconversion": [max_preconvert] * len(reserves),
             "initialsupply": initial_supply,
-            "preallocations": [{controller_identity: initial_supply * 0.1}],
-            "idregistrationfees": 100,
-            "idreferrallevels": 3,
+            "initialcontributions": initial_contributions,
         }
-
-        logger.info(
-            "Creating revenue-sharing basket: %s with reserves=%s",
-            basket_name, reserves,
-        )
-
+        if reserve_weights is not None:
+            definition["weights"] = reserve_weights
         return await self.launch_currency(definition)
 
     async def distribute_revenue(
@@ -649,14 +581,9 @@ class VerusDeFiManager:
         basket_name: str,
         amount: float,
         from_address: str,
-        currency: str = "VRSC",
+        currency: str = "VRSCTEST",
     ) -> DeFiOperationResult:
-        """
-        Send revenue into a basket currency (all token holders benefit).
-
-        When VRSC is sent to a basket's reserves, the basket token price
-        increases, effectively distributing value to all holders.
-        """
+        """Propose a conversion back to the sender. No payout to holders is guaranteed."""
         return await self.convert(
             from_currency=currency,
             to_currency=basket_name,
@@ -679,82 +606,48 @@ class VerusDeFiManager:
         reserve_currencies: Optional[List[str]] = None,
         reserve_weights: Optional[List[float]] = None,
         era_options: Optional[Dict[str, Any]] = None,
+        startup_nodes: Optional[List[Dict[str, str]]] = None,
+        conversions: Optional[List[float]] = None,
+        notaries: Optional[List[str]] = None,
+        min_notaries_confirm: Optional[int] = None,
     ) -> DeFiOperationResult:
+        """Draft a native PBaaS chain with permissionless ID issuance and referrals.
+
+        A fractional converter needs its own definition. This prototype does
+        not model a co-launch or grant authority to submit a definition.
         """
-        Define a dedicated PBaaS chain on Verus for high-throughput
-        agent operations.
-
-        A PBaaS chain provides:
-          - Configurable ID registration fees (lower than mainnet 100 VRSC)
-          - Higher throughput for agent state updates
-          - Custom block times optimized for agent workloads
-          - Full interop with Verus mainnet via cross-chain bridge
-          - Custom fee structures for marketplace transactions
-
-        This implements the PBaaS chain proposal in Issue #9 §5.2.
-
-        Parameters
-        ----------
-        chain_name : str
-            Name of the PBaaS chain (e.g., ``"ExampleChain"``).
-        controller_identity : str
-            VerusID governing the chain.
-        id_registration_fees : float
-            Identity registration cost on this chain (can be << 100 VRSC).
-        id_referral_levels : int
-            Referral depth for ID registrations.
-        block_time : int
-            Target block time in seconds (60 = 1 minute).
-        initial_supply : float
-            Pre-mine / initial supply.
-        reserve_currencies : list[str], optional
-            Reserve currencies backing this chain's native currency.
-        reserve_weights : list[float], optional
-            Weights for each reserve.
-        era_options : dict, optional
-            Emission schedule ``{"reward": ..., "decay": ..., "halving": ...}``.
-        """
-        reserves = reserve_currencies or ["VRSC"]
-        weights = reserve_weights or [1.0 / len(reserves)] * len(reserves)
-        era = era_options or {
-            "reward": 0,       # No block reward (fee-only model)
-            "decay": 0,
-            "halving": 0,
-            "eraend": 0,
-        }
-
-        # PBaaS chain definition
-        # Options: OPTION_PBAAS (256) | OPTION_ID_ISSUANCE (16384)
-        # | OPTION_ID_REFERRALS (32768)
+        if reserve_weights is not None:
+            return DeFiOperationResult(
+                operation="define_pbaas_chain", success=False,
+                error="Place fractional weights on a separate converter token.",
+            )
+        if bool(reserve_currencies) != bool(conversions):
+            return DeFiOperationResult(
+                operation="define_pbaas_chain", success=False,
+                error="Supply currencies and explicit fixed conversion rates together.",
+            )
+        if initial_supply < 0 or (initial_supply and not controller_identity):
+            return DeFiOperationResult(
+                operation="define_pbaas_chain", success=False,
+                error="Preallocation requires a positive amount and an explicit recipient.",
+            )
         definition: Dict[str, Any] = {
             "name": chain_name,
-            "options": 256 + 16384 + 32768,  # PBaaS + ID issuance + referrals
-            "currencies": reserves,
-            "conversions": [1.0] * len(reserves),
-            "eras": [era],
-            "notaries": [controller_identity] if controller_identity else [],
-            "minnotariesconfirm": 1,
-            "nodes": [],
+            "options": int(CurrencyOption.PBAAS | CurrencyOption.ID_REFERRALS),
+            "eras": [era_options if era_options is not None else
+                     {"reward": 0, "decay": 0, "halving": 0, "eraend": 0}],
+            "nodes": startup_nodes or [],
             "idregistrationfees": id_registration_fees,
             "idreferrallevels": id_referral_levels,
             "blocktime": block_time,
         }
-
-        if initial_supply > 0:
-            definition["preallocations"] = [
-                {controller_identity or chain_name: initial_supply}
-            ]
-
-        if weights:
-            # Fractional backing
-            definition["initialsupply"] = initial_supply or 1000.0
-            definition["minpreconversion"] = [0] * len(reserves)
-
-        logger.info(
-            "Defining PBaaS chain: %s (ID fees=%s, block_time=%ds, reserves=%s)",
-            chain_name, id_registration_fees, block_time, reserves,
-        )
-
+        if reserve_currencies:
+            definition["currencies"] = reserve_currencies
+            definition["conversions"] = conversions
+        if notaries:
+            definition.update(notaries=notaries, minnotariesconfirm=min_notaries_confirm)
+        if initial_supply:
+            definition["preallocations"] = [{controller_identity: initial_supply}]
         return await self.launch_currency(definition)
 
     async def get_pbaas_chain_info(self, chain_name: str) -> Optional[Dict[str, Any]]:

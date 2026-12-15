@@ -94,6 +94,8 @@ MUTATING_RPC_METHODS = frozenset(
 READ_ONLY_CAPABILITIES = frozenset(
     {
         "verus.knowledge.get",
+        "verus.currency.review",
+        "verus.mobile.review_request",
         "verus.identity.get",
         "verus.currency.estimate",
         "verus.storage.retrieve",
@@ -133,6 +135,8 @@ READ_ONLY_CAPABILITIES = frozenset(
 DEFAULT_READ_ONLY_CAPABILITIES = frozenset(
     {
         "verus.knowledge.get",
+        "verus.currency.review",
+        "verus.mobile.review_request",
         "verus.cli.execute",
         "verus.identity.get",
         "verus.currency.estimate",

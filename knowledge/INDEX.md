@@ -1,14 +1,17 @@
 # Verus developer knowledge
 
-Mobile and related SDK guidance refreshed 2026-11-15. Other topics retain
-their dated evidence. This is a curated reference, not a live discovery
-service or authorization to operate a wallet.
+Builder guidance refreshed 2026-12-15. The daemon floor is **1.3.0-1**.
+The December 17 upgrade deadline does not establish DeFi availability.
+Earlier wallet and community snapshots retain their dated evidence.
 
 | Topic | Reference | Purpose |
 |---|---|---|
+| `protocol` | [Verus v1.3 and v1.3.0-1](PROTOCOL_V1.3.md) | Mandatory upgrade, VerusHash 2.3, cleanup, bridge and local Testnet checks |
+| `currency` | [Currency options](CURRENCY_OPTIONS.md) | Definition flags, protocols, reserves, ID fees and offline draft review |
+| `qr` | [QR requests](QR_REQUESTS.md) | Meyse, BuildWithDreams, Valu showcase, supported wallet details and callback checks |
 | `mobile` | [Mobile v1.1.1](MOBILE_V1.1.1.md) | Tester release, VerusID lifecycle, local uploads, App Encryption authentication, read batching |
 | `mobile_store` | [Mobile v1.1.0-21](MOBILE_V1.1.0-21.md) | October store snapshot, typed deeplinks, responses, gift cards and supported subsets |
-| `sdk` | [SDK and primitives](SDK_AND_PRIMITIVES.md) | Commit pins, daemon 1.2.18 compatibility work, migration and validation gaps |
+| `sdk` | [SDK and primitives](SDK_AND_PRIMITIVES.md) | December heads, wallet and QR project pins, API changes and historical 1.2.18 research |
 | `dream` | [DREAM apps](DREAM_APPS.md) | Request lifecycle and a proposed application structure |
 | `resources` | [Bootstrap and treasury](BOOTSTRAP_AND_TREASURY.md) | Browser bootstrap discovery and explicitly simulated economics |
 | `community` | [Community projects](COMMUNITY_PROJECTS.md) | The 20 requested discussions, linked resources, activity, reusable examples and limits |
@@ -19,12 +22,17 @@ Read without initialization or network access:
 from verus_agent.knowledge import get_knowledge
 
 mobile_reference = get_knowledge("mobile")
+request_guide = get_knowledge("qr")
 ```
 
 The agent task capability `verus.knowledge.get` accepts `topic` and returns
 this same content. It is a read-only capability; the ordinary agent startup
 still requires its Testnet initialization checks. Use the Python accessor for
 fully offline retrieval. Knowledge files ship in the wheel.
+
+For synthetic input the read-only tasks `verus.currency.review` and
+`verus.mobile.review_request` return findings without RPCs. Check their
+`errors` lists. Neither task generates a link or authorizes a transaction.
 
 Evidence labels used throughout:
 
