@@ -8,9 +8,12 @@ from importlib.resources import files
 from typing import Any
 
 
-KNOWLEDGE_AS_OF = "2026-11-15"
+KNOWLEDGE_AS_OF = "2026-12-15"
 KNOWLEDGE_TOPICS = {
     "index": "INDEX.md",
+    "protocol": "PROTOCOL_V1.3.md",
+    "currency": "CURRENCY_OPTIONS.md",
+    "qr": "QR_REQUESTS.md",
     "mobile": "MOBILE_V1.1.1.md",
     "mobile_store": "MOBILE_V1.1.0-21.md",
     "sdk": "SDK_AND_PRIMITIVES.md",
@@ -18,7 +21,12 @@ KNOWLEDGE_TOPICS = {
     "resources": "BOOTSTRAP_AND_TREASURY.md",
     "community": "COMMUNITY_PROJECTS.md",
 }
-_OCTOBER_TOPICS = frozenset({"mobile_store", "resources", "community"})
+_SNAPSHOT_DATES = {
+    "mobile_store": "2026-10-15",
+    "resources": "2026-10-15",
+    "community": "2026-10-15",
+    "mobile": "2026-11-15",
+}
 
 
 def get_knowledge(topic: str = "index") -> dict[str, Any]:
@@ -29,7 +37,7 @@ def get_knowledge(topic: str = "index") -> dict[str, Any]:
     content = files("verus_agent").joinpath("knowledge", filename).read_text(encoding="utf-8")
     return {
         "topic": topic,
-        "as_of": "2026-10-15" if topic in _OCTOBER_TOPICS else KNOWLEDGE_AS_OF,
+        "as_of": _SNAPSHOT_DATES.get(topic, KNOWLEDGE_AS_OF),
         "path": "knowledge/" + filename,
         "topics": list(KNOWLEDGE_TOPICS),
         "content": content,

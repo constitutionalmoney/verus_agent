@@ -50,8 +50,8 @@ def config():
 def mock_cli(config):
     cli = VerusCLI(config)
     cli._backend = "api"
-    cli._daemon_version_str = "1.2.17-6"
-    cli._daemon_version = 1021700
+    cli._daemon_version_str = "1.3.0-1"
+    cli._daemon_version = 1030000
     return cli
 
 
@@ -828,26 +828,15 @@ class TestPBaaSChain:
         return VerusDeFiManager(mock_cli)
 
     @pytest.mark.asyncio
-    async def test_define_pbaas_chain_defaults(self, defi, mock_cli):
-        result = await defi.define_pbaas_chain(
-            chain_name="DemoTestChain",
-            controller_identity="Controller@",
-        )
-        assert result.success is True
-        # Verify definecurrency was called
-        mock_cli.execute.assert_called_once()
-        call_args = mock_cli.execute.call_args
-        assert call_args[0][0] == "definecurrency"
-        defn = json.loads(call_args[0][1])
-        assert defn["name"] == "DemoTestChain"
-        # Options: 256 (PBAAS) + 16384 (ID_ISSUANCE) + 32768 (ID_REFERRALS)
-        assert defn["options"] == 256 + 16384 + 32768
-        assert defn["idregistrationfees"] == 10.0
-        assert defn["idreferrallevels"] == 3
+    async def test_define_pbaas_chain_needs_launch_nodes(self, defi, mock_cli):
+        result = await defi.define_pbaas_chain(chain_name="DemoTestChain")
+        assert not result.success and "launch nodes" in result.error
+        mock_cli.definecurrency.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_define_pbaas_chain_custom_fees(self, defi, mock_cli):
-        result = await defi.define_pbaas_chain(
+        defi.launch_currency = AsyncMock()
+        await defi.define_pbaas_chain(
             chain_name="CustomChain",
             controller_identity="Admin@",
             id_registration_fees=25.0,
@@ -855,11 +844,41 @@ class TestPBaaSChain:
             block_time=30,
             initial_supply=1000000.0,
         )
-        assert result.success is True
-        defn = json.loads(mock_cli.execute.call_args[0][1])
+        defn = defi.launch_currency.await_args.args[0]
+        assert defn["options"] == 264
+        assert "weights" not in defn and "initialsupply" not in defn
+        assert defn["preallocations"] == [{"Admin@": 1000000.0}]
+        assert "notaries" not in defn
         assert defn["idregistrationfees"] == 25.0
         assert defn["idreferrallevels"] == 5
         assert defn["blocktime"] == 30
+
+    @pytest.mark.asyncio
+    async def test_pbaas_rates_and_notaries_must_be_explicit(self, defi):
+        defi.launch_currency = AsyncMock()
+        result = await defi.define_pbaas_chain(reserve_currencies=["VRSCTEST"])
+        assert not result.success
+        defi.launch_currency.assert_not_called()
+        await defi.define_pbaas_chain(
+            reserve_currencies=["VRSCTEST"], conversions=[2],
+            notaries=["Example@"], min_notaries_confirm=1,
+        )
+        draft = defi.launch_currency.await_args.args[0]
+        assert draft["conversions"] == [2] and draft["notaries"] == ["Example@"]
+
+    @pytest.mark.asyncio
+    async def test_basket_preserves_order_weights_and_contributions(self, defi):
+        defi.launch_currency = AsyncMock()
+        await defi.create_revenue_basket(
+            "Synthetic", "Synthetic@", reserve_currencies=["VRSCTEST", "Sample"],
+            reserve_weights=[3, 2], initial_contributions=[10, 20],
+        )
+        definition = defi.launch_currency.await_args.args[0]
+        assert definition["options"] == 33
+        assert definition["currencies"] == ["VRSCTEST", "Sample"]
+        assert definition["weights"] == [3, 2]
+        assert definition["initialcontributions"] == [10, 20]
+        assert "conversions" not in definition and "preallocations" not in definition
 
     @pytest.mark.asyncio
     async def test_get_pbaas_chain_info(self, defi, mock_cli):
@@ -1146,16 +1165,16 @@ class TestMobileWallet:
 
     def test_generic_request_link(self, helper):
         result = helper.generate_generic_request_link(
-            compact_payload="abc123payload",
+            compact_payload="YWJj",
             detail_types=["AuthenticationRequest"],
         )
         assert result.success is True
-        assert result.uri == "verus://1/abc123payload"
+        assert result.uri == "verus://1/YWJj"
         assert result.data["detail_types"] == ["AuthenticationRequest"]
 
     def test_identity_update_request_link(self, helper):
         result = helper.generate_identity_update_request_link(
-            compact_payload="identitypayload",
+            compact_payload="aWRlbnRpdHk",
         )
         assert result.success is True
         assert result.operation == "identity_update_request_link"
@@ -1164,7 +1183,7 @@ class TestMobileWallet:
 
     def test_app_encryption_request_link(self, helper):
         result = helper.generate_app_encryption_request_link(
-            compact_payload="encryptpayload",
+            compact_payload="ZW5jcnlwdA",
             requests_secret_key_material=True,
         )
         assert result.success is True
@@ -1190,7 +1209,7 @@ class TestMobileWallet:
 
     def test_data_packet_request_supports_https(self, helper):
         result = helper.generate_data_packet_request_link(
-            compact_payload="packet",
+            compact_payload="cGFja2V0",
             response_endpoint="https://example.test/callback",
         )
         assert result.success is True

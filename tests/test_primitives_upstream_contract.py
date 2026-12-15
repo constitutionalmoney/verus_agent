@@ -8,6 +8,7 @@ They protect assumptions used by verus_agent docs/integration guidance:
 - FQN-aware ContentMultiMap support for PartialIdentity workflows.
 - ContentMultiMapRemove action support for action types 3 and 4.
 - Optional requestID serialization in AuthenticationRequestDetails.
+- GenericRequest transport and numeric ResponseURI constants.
 
 If the upstream repository is not present in the workspace, tests are skipped.
 """
@@ -66,3 +67,14 @@ def test_auth_request_details_requestid_is_optional_in_json() -> None:
 
     assert "hasRequestID()" in content
     assert "requestid: this.hasRequestID() ? this.requestID.toJson() : undefined" in content
+
+
+def test_generic_transport_and_callback_wire_types() -> None:
+    response_uri = _read("src/vdxf/classes/ResponseURI.ts")
+    envelope = _read("src/vdxf/classes/envelope/GenericEnvelope.ts")
+    request = _read("src/vdxf/classes/request/GenericRequest.ts")
+    # Both QR creator forms use the reverse numbering for their UI options.
+    assert "TYPE_POST = new BN(1, 10)" in response_uri
+    assert "TYPE_REDIRECT = new BN(2, 10)" in response_uri
+    assert "base64url.encode(this.toBuffer())" in envelope
+    assert "toWalletDeeplinkUri()" in request and "toQrString()" in request

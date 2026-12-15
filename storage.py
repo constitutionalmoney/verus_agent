@@ -24,7 +24,7 @@ Key Protocol Functions:
     - BreakApart() — src/primitives/block.cpp:820 — auto-chunk oversized data
     - Reassemble()  — src/primitives/block.cpp:851 — validate + concatenate
     - signdata — src/wallet/rpcwallet.cpp:1231 — build MMR, hash, sign, encrypt
-    - getidentitycontent — src/rpc/pbaasrpc.cpp:17215 — retrieve aggregated data
+    - getidentitycontent — v1.3.0-1 src/rpc/pbaasrpc.cpp:17755 — retrieve aggregated data
 
 Proven at 18.6MB (19 chunks, byte-perfect SHA-256 verification on vrsctest).
 
@@ -668,28 +668,30 @@ class VerusStorageManager:
     # Retrieve operations
     # ------------------------------------------------------------------
 
+    async def _content_values(self, identity_name: str, key: str) -> list:
+        """Select the exact key from the daemon's aggregated history envelope."""
+        address = await self.cli.resolve_content_key(key)
+        content = await self.cli.getidentitycontent(identity_name, address)
+        identity = content.get("identity") if isinstance(content, dict) else None
+        entries = identity.get("contentmultimap") if isinstance(identity, dict) else None
+        values = entries.get(address) if isinstance(entries, dict) else None
+        # These callers expect one value. An aggregate has no implicit "latest".
+        return values if isinstance(values, list) and len(values) == 1 else []
+
     async def retrieve_data(
         self, identity_name: str, key: str
     ) -> Optional[Any]:
         """Retrieve data stored in a VerusID's contentmultimap."""
         try:
-            content = await self.cli.getidentitycontent(identity_name, key)
-            if not content:
+            values = await self._content_values(identity_name, key)
+            if not values:
                 return None
-
-            # Decode from contentmultimap response
-            if isinstance(content, dict):
-                values = content.get(key, [])
-                if values and isinstance(values, list):
-                    raw = values[0]
-                    if isinstance(raw, dict) and "" in raw:
-                        decoded = base64.b64decode(raw[""])
-                        return json.loads(decoded)
-                    return raw
-            return content
-
-        except (VerusError, json.JSONDecodeError) as exc:
-            logger.error("Failed to retrieve data '%s' from %s: %s", key, identity_name, exc)
+            raw = values[0]
+            if isinstance(raw, dict) and "" in raw:
+                return json.loads(base64.b64decode(raw[""], validate=True))
+            return raw
+        except (VerusError, ValueError, TypeError):
+            logger.error("Failed to retrieve or decode requested identity data")
             return None
 
     async def retrieve_file_metadata(
@@ -697,18 +699,16 @@ class VerusStorageManager:
     ) -> Optional[Dict[str, Any]]:
         """Retrieve file metadata stored in a VerusID."""
         try:
-            content = await self.cli.getidentitycontent(identity_name, VDXF_STORAGE_META)
-            if isinstance(content, dict):
-                values = content.get(VDXF_STORAGE_META, [])
-                if values and isinstance(values, list):
-                    raw = values[0]
-                    if isinstance(raw, dict) and "" in raw:
-                        return json.loads(raw[""])
-                    if isinstance(raw, str):
-                        return json.loads(raw)
+            values = await self._content_values(identity_name, VDXF_STORAGE_META)
+            if values:
+                raw = values[0]
+                if isinstance(raw, dict) and "" in raw:
+                    return json.loads(raw[""])
+                if isinstance(raw, str):
+                    return json.loads(raw)
             return None
-        except Exception as exc:
-            logger.error("Failed to retrieve file metadata: %s", exc)
+        except (VerusError, ValueError, TypeError):
+            logger.error("Failed to retrieve file metadata")
             return None
 
     async def verify_file_integrity(
@@ -716,16 +716,13 @@ class VerusStorageManager:
     ) -> bool:
         """Verify a file against the on-chain hash."""
         try:
-            content = await self.cli.getidentitycontent(identity_name, VDXF_STORAGE_HASH)
-            if isinstance(content, dict):
-                values = content.get(VDXF_STORAGE_HASH, [])
-                if values:
-                    on_chain_hash = values[0].get("", values[0]) if isinstance(values[0], dict) else values[0]
-                    file_hash = hashlib.sha256(file_data).hexdigest()
-                    return file_hash == on_chain_hash
+            values = await self._content_values(identity_name, VDXF_STORAGE_HASH)
+            if values:
+                on_chain_hash = values[0].get("") if isinstance(values[0], dict) else values[0]
+                return hashlib.sha256(file_data).hexdigest() == on_chain_hash
             return False
-        except VerusError as exc:
-            logger.error("Integrity check failed: %s", exc)
+        except VerusError:
+            logger.error("Integrity check failed")
             return False
 
     # ------------------------------------------------------------------

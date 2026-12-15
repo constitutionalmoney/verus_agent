@@ -124,10 +124,10 @@ class VerusCLI:
         # Determine backend
         if config.verus_cli_path and os.path.isfile(config.verus_cli_path):
             self._backend = "cli"
-            logger.info("Using local CLI backend: %s", config.verus_cli_path)
+            logger.info("Using local CLI backend")
         else:
             self._backend = "api"
-            logger.info("Using remote API backend: %s", config.api_url)
+            logger.info("Using remote API backend")
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -212,10 +212,22 @@ class VerusCLI:
         r = await self.call("getidentity", [name_or_id])
         return r.result
 
+    async def resolve_content_key(self, key: str) -> str:
+        """Resolve a qualified name to the unbound VDXF i-address required for history."""
+        if not isinstance(key, str) or not key.strip():
+            raise VerusError("A nonempty content key is required")
+        if "::" in key:
+            resolved = await self.getvdxfid(key)
+            key = resolved.get("vdxfid") if isinstance(resolved, dict) else None
+        if not isinstance(key, str) or not key.startswith("i") or "::" in key:
+            raise VerusError("Expected a VDXF i-address or qualified name")
+        return key
+
     async def getidentitycontent(self, name_or_id: str, vdxf_key: Optional[str] = None) -> Dict[str, Any]:
-        params = [name_or_id]
-        if vdxf_key:
-            params.append(vdxf_key)
+        """Return aggregated history. The key occupies slot six, after proof options."""
+        params: List[Any] = [name_or_id]
+        if vdxf_key is not None:
+            params.extend([0, 0, False, 0, await self.resolve_content_key(vdxf_key)])
         r = await self.call("getidentitycontent", params)
         return r.result
 
@@ -265,7 +277,7 @@ class VerusCLI:
         """Submit an update and return both the daemon result and exact payload."""
 
         submitted = await self.prepare_updateidentity(identity_json)
-        r = await self.call("updateidentity", [json.dumps(submitted)])
+        r = await self.call("updateidentity", [submitted])
         return r.result, submitted
 
     async def updateidentity(self, identity_json: Dict[str, Any]) -> Any:
@@ -277,7 +289,7 @@ class VerusCLI:
         return r.result
 
     async def estimateconversion(self, conversion: Dict[str, Any]) -> Dict[str, Any]:
-        r = await self.call("estimateconversion", [json.dumps(conversion)])
+        r = await self.call("estimateconversion", [conversion])
         return r.result
 
     async def sendcurrency(
@@ -306,7 +318,7 @@ class VerusCLI:
             An opid string (e.g. ``"opid-abcd-1234-..."``).  Poll
             ``z_getoperationstatus`` to track completion and retrieve txid.
         """
-        r = await self.call("sendcurrency", [from_address, json.dumps(outputs)])
+        r = await self.call("sendcurrency", [from_address, outputs])
         return r.result  # opid — poll z_getoperationstatus for txid
 
     async def getcurrency(self, currency_name: str) -> Dict[str, Any]:
@@ -314,7 +326,8 @@ class VerusCLI:
         return r.result
 
     async def definecurrency(self, definition: Dict[str, Any]) -> Dict[str, Any]:
-        r = await self.call("definecurrency", [json.dumps(definition)])
+        # HTTP expects an object. Only the subprocess backend needs JSON text.
+        r = await self.call("definecurrency", [definition])
         return r.result
 
     async def getrawmempool(self, verbose: bool = False, filter_type: Optional[str] = None) -> Any:
@@ -358,7 +371,7 @@ class VerusCLI:
 
     async def z_getoperationstatus(self, opids: Optional[List[str]] = None) -> List[Dict[str, Any]]:
         """Check the status of z_sendmany / z_shieldcoinbase operations."""
-        params = [json.dumps(opids)] if opids else []
+        params = [opids] if opids else []
         r = await self.call("z_getoperationstatus", params)
         return r.result
 
@@ -371,8 +384,14 @@ class VerusCLI:
     ) -> Dict[str, Any]:
         """Poll an async wallet operation to terminal status."""
 
+        if not isinstance(opid, str) or not opid.strip():
+            raise VerusError("Missing operation ID")
         for poll_number in range(max_polls):
             statuses = await self.z_getoperationstatus([opid])
+            if not isinstance(statuses, list) or (statuses and (
+                len(statuses) != 1 or not isinstance(statuses[0], dict) or statuses[0].get("id") != opid
+            )):
+                return {"id": opid, "status": "unverified"}
             if statuses:
                 status = statuses[0]
                 if status.get("status") in {"success", "failed", "cancelled"}:
@@ -499,9 +518,10 @@ class VerusCLI:
     async def _call_cli(self, method: str, params: List[Any]) -> Dict[str, Any]:
         """Execute via local ``verus`` binary."""
         cli = self.config.verus_cli_path
-        cmd_parts = [cli, method]
+        # Select VRSCTEST even for the first getinfo, before network attestation.
+        cmd_parts = [cli, "-testnet", method]
         for p in params:
-            if isinstance(p, (dict, list)):
+            if isinstance(p, (dict, list, bool)):
                 cmd_parts.append(json.dumps(p))
             else:
                 cmd_parts.append(str(p))
@@ -579,7 +599,8 @@ class VerusCLI:
 
         import re
 
-        match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(\d+))?", value.strip())
+        # Minor and patch have two decimal positions each in our local encoding.
+        match = re.fullmatch(r"([0-9]{1,4})\.([0-9]{1,2})\.([0-9]{1,2})(?:-([0-9]{1,6}))?", value)
         if not match:
             raise VerusVersionError("Daemon returned an unrecognized version string")
         major, minor, patch, revision = match.groups()
@@ -594,36 +615,24 @@ class VerusCLI:
                 "Daemon did not positively identify itself as Testnet; refusing access"
             )
 
-        # Current Verus getinfo returns both numeric ``version`` and the
-        # revision-bearing ``VRSCversion``. Prefer VRSCversion so the release
-        # suffix is not silently discarded.
-        version = info.get("VRSCversion") or info.get("version")
-        if isinstance(version, int) and not isinstance(version, bool):
-            self._daemon_version = version
-            major = version // 1_000_000
-            minor = (version % 1_000_000) // 10_000
-            patch = (version % 10_000) // 100
-            self._daemon_version_str = f"{major}.{minor}.{patch}"
-            self._daemon_revision = 0
-        elif isinstance(version, str):
-            encoded, revision = self._parse_version_str(version)
-            self._daemon_version = encoded
-            self._daemon_version_str = version
-            self._daemon_revision = revision
-        else:
+        # rpc/misc.cpp reports CLIENT_VERSION separately. Its numeric value can
+        # exceed this floor even when the Verus release is too old.
+        version = info.get("VRSCversion")
+        if not isinstance(version, str):
             raise VerusVersionError(
-                "Could not determine daemon version from getinfo; refusing to initialize"
+                "Missing Verus release in getinfo.VRSCversion; refusing to initialize"
             )
 
+        encoded, revision = self._parse_version_str(version)
         _, minimum_revision = self._parse_version_str(MIN_DAEMON_VERSION_STR)
-        if self._daemon_version < MIN_DAEMON_VERSION or (
-            self._daemon_version == MIN_DAEMON_VERSION
-            and self._daemon_revision < minimum_revision
-        ):
+        if (encoded, revision) < (MIN_DAEMON_VERSION, minimum_revision):
             raise VerusVersionError(
-                f"Daemon version {self._daemon_version_str} < minimum "
+                f"Daemon version {version} < minimum "
                 f"{MIN_DAEMON_VERSION_STR}. Please upgrade."
             )
+        self._daemon_version = encoded
+        self._daemon_version_str = version
+        self._daemon_revision = revision
 
     async def _verify_daemon_version(self) -> None:
         """Fail closed unless getinfo proves Testnet and the daemon floor."""

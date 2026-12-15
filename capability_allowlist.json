@@ -2,6 +2,8 @@
   "description": "Default read-only allowlist. Membership is not human approval.",
   "allowed_capabilities": [
     "verus.knowledge.get",
+    "verus.currency.review",
+    "verus.mobile.review_request",
     "verus.cli.execute",
     "verus.identity.get",
     "verus.currency.estimate",

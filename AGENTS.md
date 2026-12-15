@@ -68,9 +68,9 @@ prompts, test fixtures, reports, or artifacts.
   It is not a Dokploy deployment contract.
 - `VerusCLI` selects a configured local CLI binary when valid and otherwise
   uses HTTP JSON-RPC.
-- The source-coded daemon floor is the official `1.2.17-6` release verified
-  2026-08-26. Initialization requires `getinfo` to prove Testnet and prefers
-  its revision-bearing `VRSCversion` over the numeric `version`. Connectivity,
+- The source-coded daemon floor is the mandatory `1.3.0-1` release verified
+  2026-12-15. Initialization requires `getinfo` to prove Testnet and report
+  `VRSCversion`. Numeric `version` identifies a separate client. Connectivity,
   network, version detection, and floor failures fail closed. Re-verify the
   current official release and any project-specific floor before live work.
 - Every new mutation must re-check Testnet, the version floor, peer
@@ -146,9 +146,11 @@ prompts, test fixtures, reports, or artifacts.
   `verus_agent.knowledge.get_knowledge`. `verus.knowledge.get` exposes these
   bundled references as a read-only task. Preserve source/community/policy/
   proposal labels. Knowledge does not change activation or mutation authority.
-- SDK/primitives commit pins and the 1.2.18 compatibility qualification boundary
-  are in `knowledge/SDK_AND_PRIMITIVES.md`. No full daemon interoperability was
-  tested; the runtime daemon floor remains unchanged.
+- Check [December protocol guidance](knowledge/PROTOCOL_V1.3.md) before
+  assuming DeFi or bridge availability. For synthetic drafts use the offline
+  [currency review](knowledge/CURRENCY_OPTIONS.md) and [QR review](knowledge/QR_REQUESTS.md).
+  Keep the SDK pins in `knowledge/SDK_AND_PRIMITIVES.md` distinct from wallet
+  acceptance and live daemon compatibility.
 
 ## Public-content boundary
 
@@ -239,7 +241,7 @@ These tests use mocks and do not require a live daemon.
 pytest -m upstream_contract
 ```
 
-The three tests require `./verus-typescript-primitives` or a checkout selected
+These tests require `./verus-typescript-primitives` or a checkout selected
 by `VERUS_TYPESCRIPT_PRIMITIVES_ROOT`. All skipped is not validation. Active CI
 checks out the upstream repository first.
 

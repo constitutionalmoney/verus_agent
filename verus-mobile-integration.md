@@ -9,6 +9,14 @@ and protocol examples. See also [SDK migration](knowledge/SDK_AND_PRIMITIVES.md)
 and [DREAM structure](knowledge/DREAM_APPS.md). Treat each distribution
 channel and installed build separately.
 
+Use the [December QR guide](knowledge/QR_REQUESTS.md) before adapting
+either community creator or the Valu lab. The read-only
+`verus.mobile.review_request` task checks a declared plan with no payload.
+An empty error list does not verify the encoded request. The November wallet
+accepts valid invoice tags, including on burns, and rejects Sapling invoice
+destinations. It requires full credential requests and rejects packet
+transmittal and custom transaction templates.
+
 `VerusMobileHelper` is a Testnet-only, offline helper for URI and deep-link
 metadata. It does not encode the compact `GenericRequest` protocol payload,
 sign requests, hold wallet keys, submit blockchain transactions, or approve a
@@ -21,7 +29,8 @@ in another project. For that project, first declare its canonical data source,
 actor model, privacy boundary, non-goals, and smallest capability set. Then:
 
 1. use synthetic data and VRSCTEST;
-2. generate an already encoded request link;
+2. wrap the canonical unpadded Base64URL of the signed binary request once,
+   keeping the complete URI shorter than 2046 characters;
 3. inspect it on the exact target device and wallet build;
 4. verify requested scopes, signer, destination, amount, callback, and expiry;
 5. let the wallet present the final user review;
@@ -40,13 +49,15 @@ helper = VerusMobileHelper(agent_identity="SyntheticAgent@")
 
 capabilities = helper.get_mobile_capabilities()
 
+# Transport examples with synthetic bytes only. Use the pinned SDK's
+# toQrString() result for a real reviewed request.
 user_data = helper.generate_user_data_request_link(
-    compact_payload="already-encoded-test-payload",
+    compact_payload="c3ludGhldGlj",
     response_endpoint="https://example.invalid/callback",
 )
 
 data_packet = helper.generate_data_packet_request_link(
-    compact_payload="already-encoded-test-payload",
+    compact_payload="c3ludGhldGlj",
     response_endpoint="https://example.invalid/callback",
 )
 ```

@@ -173,6 +173,10 @@ App Encryption in the agent or prove revocable access to prior ciphertext.
 
 ## Transport, performance and lifecycle checks
 
+For the December comparison, see the [QR implementation guide](QR_REQUESTS.md).
+It distinguishes this tag's invoice tag validation, User Data and Data Packet
+restrictions from the October guide and from features in community tools.
+
 - **Deeplinks and replies:** keep `toWalletDeeplinkUri()` for
   `verus://1/<Base64URL(binary)>` and use `toQrString()` for a payload-only
   QR. The [tagged handler](https://github.com/VerusCoin/Verus-Mobile/blob/d82d0e8ea457979778a857c9812b7aa29ebd0410/src/sagas/deeplink.js)
