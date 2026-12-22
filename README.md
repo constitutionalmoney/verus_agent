@@ -113,6 +113,15 @@ capability, network, idempotency key, RPC method, and short validity window.
 
 ## Offline builder reviews
 
+The task runner can read bundled knowledge, list Mobile capabilities and
+review synthetic currency and Mobile plans without starting a daemon.
+The runner allowlist and the agent activation profile still apply.
+
+```powershell
+verus-agent task --task-id reference-001 --capability verus.knowledge.get --params-json '{"topic":"dream"}'
+verus-agent task --task-id reference-002 --capability verus.mobile.capabilities
+```
+
 Use the [QR guide](knowledge/QR_REQUESTS.md), [currency reference](knowledge/CURRENCY_OPTIONS.md)
 and [file-by-file comparison](docs/QR_SOURCE_REVIEW.md) to select a workflow.
 The following checks run without a wallet or daemon.

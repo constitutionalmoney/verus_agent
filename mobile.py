@@ -117,12 +117,17 @@ def review_request(
         errors.append("The envelope must be signed.")
     if return_storage_identities and detail_types != ["AuthenticationRequest"]:
         errors.append("Discover storage separately with just AuthenticationRequest.")
-    if connected:
-        if not (app_or_delegator and encrypted_response and request_ids_match):
-            errors.append("Declare app/delegate scope, encrypted reply and matching request IDs.")
-        if not (all(type(t) is int and 0 <= t < 2**53 for t in (created_at, expiry_time, now))
-                and created_at <= now < expiry_time):
-            errors.append("Require Unix seconds with creation <= admission < expiry for a new request.")
+    if connected and not (app_or_delegator and encrypted_response and request_ids_match):
+        errors.append("Declare app/delegate scope, encrypted reply and matching request IDs.")
+    # A delegated login needs an unexpired authentication detail even when it
+    # requests no storage. Only bootstrap and discovery require creation time.
+    if connected or ("AuthenticationRequest" in kinds and (app_or_delegator or expiry_time is not None)):
+        if not (type(now) is int and type(expiry_time) is int and 0 <= now < expiry_time < 2**53):
+            errors.append("Require Unix seconds with admission strictly before authentication expiry.")
+        if (connected or created_at is not None) and not (
+            type(created_at) is int and type(now) is int and 0 <= created_at <= now
+        ):
+            errors.append("Require a creation time no later than admission.")
     if request_bytes is not None:
         if type(request_bytes) is not int or request_bytes <= 0:
             errors.append("Declare the serialized request size as a positive integer.")
@@ -140,8 +145,11 @@ def review_request(
                 errors.append("The complete request must be larger than its nested gift.")
             elif not _fits_deeplink(gift_bytes):
                 errors.append("The gift alone would exceed the Mobile URI limit.")
-    elif requires_shared_storage or gift_bytes is not None or gift_bip39 or salt_bytes is not None:
-        errors.append("Use AppAuthorizationRequest for these setup fields.")
+    else:
+        if requires_shared_storage or gift_bytes is not None or gift_bip39:
+            errors.append("Use AppAuthorizationRequest for these setup fields.")
+        if salt_bytes is not None and not (type(salt_bytes) is int and salt_bytes >= 0):
+            errors.append("Declare the envelope salt length as a nonnegative integer.")
     if "UserDataRequest" in kinds:
         if credential_mode != "CREDENTIAL/FULL_DATA":
             errors.append("Mobile requires CREDENTIAL/FULL_DATA. Never expand a partial request.")

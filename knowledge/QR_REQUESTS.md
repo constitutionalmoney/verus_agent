@@ -33,6 +33,10 @@ with `detail_types` as the list key. For User Data set `credential_mode` to
 `packet_mode="FOR_USERS_SIGNATURE"`. For App Encryption the recipient is a
 **detail** field (`app_encryption_recipient` in the review) and task activation
 remains blocked. Set `app_or_delegator=True` when declaring that scope.
+For a scoped login, provide `now` and `expiry_time` in Unix seconds to the
+reviewer. On the generic link task, declare the same scope and specify
+`return_storage_identities=True` only for a separate storage login.
+See the [connected app checks](MOBILE_V1.1.1-1.md).
 Review errors and the returned scope even if task dispatch succeeds.
 These declarations cannot authenticate the bytes inside an opaque link.
 

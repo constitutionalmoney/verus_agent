@@ -245,7 +245,6 @@ async def test_generic_task_rejects_undeclared_and_unsupported_details():
 ])
 async def test_reviews_are_offline_and_follow_activation(capability, params, topic):
     agent = VerusBlockchainAgent(VerusConfig())
-    agent._build_capability_handlers()
     assert agent.cli is None
     task = {"task_id": "synthetic-review", "capability": capability, "params": params}
     result = await agent.process_task(task)

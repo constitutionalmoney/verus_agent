@@ -29,9 +29,10 @@ request_guide = get_knowledge("qr")
 ```
 
 The agent task capability `verus.knowledge.get` accepts `topic` and returns
-this same content. It is a read-only capability; the ordinary agent startup
-still requires its Testnet initialization checks. Use the Python accessor for
-fully offline retrieval. Knowledge files ship in the wheel.
+this same content. The four read-only tasks here work offline through
+`process_task` and the task runner. Activation and runner allowlists still
+apply. Ordinary startup and network tasks require Testnet initialization.
+Knowledge files ship in the wheel.
 
 Use `verus.mobile.capabilities` to discover wallet features and local limits.
 For synthetic input the read-only tasks `verus.currency.review` and

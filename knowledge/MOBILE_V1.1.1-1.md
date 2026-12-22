@@ -113,7 +113,9 @@ const template = createAppAuthorizationRequest({
   before submission to avoid changes. After submission reconcile the result
   and use management controls for any revocation.
 - Accept a bounded signed binary response over the chosen return path.
-  Validate signer, system, app, exact request hash and ID. Use
+  Validate signer, system, app and exact request hash. The
+  [authorization verifier](https://github.com/VerusCoin/verusid-ts-client/blob/249b42de8da823318e8b20a4eaf515f9e8e3e68b/src/authorization/handshake.ts#L590-L621)
+  checks the reply's request ID when present. Use
   [`client.verifyAppAuthorizationResponse(response, request, user, undefined, decryptDetails)`](https://github.com/VerusCoin/verusid-ts-client/blob/249b42de8da823318e8b20a4eaf515f9e8e3e68b/src/VerusIdInterface.ts#L3417-L3430)
   against the retained request. The local decryptor returns descriptor bytes.
   Decode strictly, reject trailing bytes and unexpected details. **A verified
@@ -127,7 +129,7 @@ const template = createAppAuthorizationRequest({
   in the authentication detail's `flags`. The `returnStorageIdentities()`
   method reads the bit. Start a fresh, single-detail session and
   require matching IDs, app/delegate scope, encrypted reply recipient,
-  signature and unexpired login. Call
+  signature and unexpired login. Require the request ID in this reply. Call
   `verifyAuthenticationStorageResponse(response, request, decryptDetails, user)`.
   Treat `undefined` as invalid and `[]` as a verified empty answer. Do not
   silently provision new storage on either result.
@@ -181,11 +183,18 @@ assert plan["errors"] == [] and plan["review_only"]
 The read-only `verus.mobile.review_request` task takes these declarations.
 For a gift supply only `gift_bip39=True` and integer `gift_bytes`. Optional
 `request_bytes` describes the whole signed envelope. The review checks its
-encoded URI length when supplied. For storage discovery
-use just authentication and `return_storage_identities=True`, omitting setup
-and channel fields. The local time check also rejects future creation times.
-As a conservative project rule, the reviewer flags any declared app or
-delegator scope for experimental handling.
+encoded URI length when supplied. For storage discovery use just authentication
+and `return_storage_identities=True`, omitting setup and channel fields.
+An [envelope salt](https://github.com/VerusCoin/verusid-ts-client/blob/249b42de8da823318e8b20a4eaf515f9e8e3e68b/src/requests/validation.ts#L310-L319)
+is optional on discovery. Only the initial authorization requires 32 bytes.
+
+The reviewer conservatively treats `app_or_delegator=True` as experimental.
+For a scoped login, supply `now` and `expiry_time` even without storage
+discovery. [Delegated authentication](https://github.com/VerusCoin/verusid-ts-client/blob/249b42de8da823318e8b20a4eaf515f9e8e3e68b/src/VerusIdInterface.ts#L3318-L3335)
+requires a current signed expiry. For ordinary authentication, provide
+`now` when declaring an expiry. [Mobile](https://github.com/VerusCoin/Verus-Mobile/blob/f1a7238845d3a32e724c9f62aab2a7845d762189/src/utils/deeplink/validator/authenticationRequestValidator.js)
+rejects authentication at or beyond the expiry second. The local reviewer
+also rejects future creation times for these checks.
 These checks cannot inspect payloads, verify grants, create links for app
 authorization, sign, provision storage or enable any wallet operation.
 

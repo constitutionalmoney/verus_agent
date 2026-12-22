@@ -146,7 +146,8 @@ async def _run_capability(
         )
     )
     try:
-        await agent.initialize()
+        if not agent.can_run_offline(capability):
+            await agent.initialize()
         result = await agent.process_task(
             {
                 "task_id": task_id,
