@@ -245,13 +245,12 @@ async def test_generic_task_rejects_undeclared_and_unsupported_details():
 ])
 async def test_reviews_are_offline_and_follow_activation(capability, params, topic):
     agent = VerusBlockchainAgent(VerusConfig())
-    agent._build_capability_handlers()
     assert agent.cli is None
     task = {"task_id": "synthetic-review", "capability": capability, "params": params}
     result = await agent.process_task(task)
     assert result.success and result.result["errors"] == []
     assert result.result["knowledge_topic"] == topic
-    assert get_knowledge(topic)["as_of"] == "2026-12-15"
+    assert get_knowledge(topic)["as_of"] == {"currency": "2026-12-15", "qr": "2026-12-22"}[topic]
     allowlist = Path(__file__).resolve().parents[1] / "capability_allowlist.json"
     assert capability in json.loads(allowlist.read_text())["allowed_capabilities"]
     agent.activation_profile = replace(agent.activation_profile, stage=ActivationStage.DISABLED)
@@ -263,5 +262,9 @@ def test_protocol_metadata_matches_release_record():
     guide = get_knowledge("protocol")["content"]
     assert MIN_DAEMON_VERSION_STR == "1.3.0-1" and MIN_DAEMON_VERSION_STR in guide
     assert PROTOCOL_FACTS["mining_algorithm"] == "VerusHash 2.3" and "VerusHash 2.3" in guide
-    assert PROTOCOL_FACTS["mandatory_upgrade_utc"] == "2026-12-17T19:00:00Z"
-    assert "2026-12-17 19:00 UTC" in guide
+    assert PROTOCOL_FACTS["recommended_daemon_version"] == "1.3.0-3"
+    assert PROTOCOL_FACTS["mandatory_upgrade_utc"] == "2026-12-21T19:00:00Z"
+    assert "2026-12-21 19:00 UTC" in guide
+    for revision in ("v1.3.0-2", "v1.3.0-3"):
+        for repo, suffix in (("VerusCoin", ""), ("Verus-Desktop", ""), ("Verus-Desktop", "-testnet")):
+            assert f"https://github.com/VerusCoin/{repo}/releases/tag/{revision}{suffix})" in guide

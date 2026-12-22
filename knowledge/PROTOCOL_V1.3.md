@@ -1,25 +1,39 @@
 # Verus and PBaaS in December 2026
 
-Checked 2026-12-15. **Use v1.3.0-1 or later.** The December 12
-[CLI release](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-1)
-sets a mandatory upgrade deadline of **2026-12-17 19:00 UTC** for Verus and
-all PBaaS chains. It supersedes the December 1 minimum. The agent applies the
-new floor immediately. No machine, wallet or network was upgraded by this change.
+Checked 2026-12-22. **Target v1.3.0-3 or later** for Verus and all PBaaS
+chains, especially infrastructure, miners and stakers. The
+[cleanup release](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-3)
+reaffirms **v1.3.0-1** as the minimum for connectivity. That remains the
+agent's version gate. Passing it alone cannot demonstrate cleanup readiness.
+The last announced restoration target was **2026-12-21 19:00 UTC**.
+Majority adoption, restoration, DeFi and bridge status remain unverified.
 
-## Three announcements and their consequences
+## Release history and consequences
 
 | Date (UTC) | Evidence | What builders should change |
 |---|---|---|
 | December 1 | [CLI v1.3.0](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0), [Desktop](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0), [Desktop Testnet](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-testnet) | The initial mandatory release covered protocol hardening, robustness, conversion math, bridge cleanup and proof of work. Treat the extensive testing and security assessments as release-team reports. Continue negative, boundary and interoperability testing. |
 | December 4, 19:00 | [Activation constant](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/pbaas/crosschainrpc.h#L1937-L1940), [initialization](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/init.cpp#L1324), [hash version](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/crypto/verus_clhash.h#L76) and the December 4 community notice | VerusHash 2.3 uses solution version 9. The notice reported activation, blocks arriving, a mining participation drop and a difficulty adjustment lag. Older mining software cannot produce compatible blocks. Use observed height and confirmation depth in workflows. Never use a fixed wait as confirmation. |
 | December 12 | [CLI v1.3.0-1](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-1), [Desktop](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-1), [Desktop Testnet](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-1-testnet) | Further consensus validation, robustness and cleanup fixes made the revision mandatory. The release reports about half the daemon memory usage in typical cases and over tenfold validation or connection improvements in some cases. Benchmark the target workload before sizing infrastructure. |
+| December 16 | [CLI v1.3.0-2](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-2), [Desktop](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-2), [Desktop Testnet](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-2-testnet) | Critical security hardening after further testing. The notice called for majority adoption of -2 before the revised December 18 target. |
+| December 20 | [CLI v1.3.0-3](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-3), [Desktop](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-3), [Desktop Testnet](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-3-testnet) | A cleanup rehearsal led to another revision. The notice moved the target to December 21 and called for a majority on -3 or later for successful cleanup. |
 
-**Release policy.** The December 12 announcement schedules activation and
-the beginning of restoration for December 17. Notification oracles may pause
-older nodes. This does not move the December 4 hash transition or establish a
-time when a particular operation will become available. The dates and
-mining observations from the supplied Discord notices were checked against
-release text and code where available. No live chain status was sampled.
+**Schedule.** The original December 17 target from -1 and the December 18
+target from -2 were superseded. All three notices used 19:00 UTC. This
+leaves the December 4 hash transition unchanged. The [tagged window
+constants](https://github.com/VerusCoin/VerusCoin/blob/09f8bfa13d9ecc22133b29537c576e8c30af8a18/src/pbaas/crosschainrpc.h#L1937-L1940)
+and [chain-time checks](https://github.com/VerusCoin/VerusCoin/blob/09f8bfa13d9ecc22133b29537c576e8c30af8a18/src/coins.cpp#L118-L135)
+are separate from announcement dates. No live chain status was sampled.
+
+**Release-team observations for -3.** Some machines loaded the daemon over
+ten times faster, from over fifteen minutes to under a minute, without added
+memory. The internal CPU miner reportedly improved about 2.5 times across
+Intel, AMD and ARM including Apple silicon. Gains vary. Benchmark startup,
+sync and confirmation latency separately. The team also reported slower
+wallet growth, more efficient staking and some old wallets shrinking to
+roughly one quarter after migration. Wallet export and import involve secret
+material. Do not automate them or infer a need to migrate from a size metric.
+No node, miner or wallet was changed or benchmarked.
 
 **Community software.** The December 4 notice referenced
 [ccminer](https://github.com/monkins1010/ccminer), [community builds](https://github.com/Oink70/ccminer-verus/releases#release-v3.8.3a-CPU_verushash2.3),
@@ -30,12 +44,12 @@ Mining and staking remain outside agent write authority.
 
 ## What a version check proves
 
-**Source fact.** [getinfo](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/rpc/misc.cpp#L111-L145) exposes two values.
-`VRSCversion` comes from [VERUS_VERSION](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/version.h#L39), which is
-`1.3.0-1` at this tag. Numeric `version` comes from
-[CLIENT_VERSION](https://github.com/VerusCoin/VerusCoin/blob/8c6b11a0fb6a7b14836ec194d8e19f63f273de6d/src/clientversion.h#L18-L59), a different version series.
+**Source fact.** [getinfo](https://github.com/VerusCoin/VerusCoin/blob/09f8bfa13d9ecc22133b29537c576e8c30af8a18/src/rpc/misc.cpp#L111-L145) exposes two values.
+`VRSCversion` comes from [VERUS_VERSION](https://github.com/VerusCoin/VerusCoin/blob/09f8bfa13d9ecc22133b29537c576e8c30af8a18/src/version.h#L39), which is
+`1.3.0-3` at this tag. Numeric `version` comes from
+[CLIENT_VERSION](https://github.com/VerusCoin/VerusCoin/blob/09f8bfa13d9ecc22133b29537c576e8c30af8a18/src/clientversion.h#L18-L59), a different version series.
 A numeric value such as `2000753` cannot prove this Verus release. The
-[Desktop Testnet build](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-1-testnet)
+[Desktop Testnet build](https://github.com/VerusCoin/Verus-Desktop/releases/tag/v1.3.0-3-testnet)
 uses distinct profiles and settings. Its label alone cannot identify the
 connected daemon.
 

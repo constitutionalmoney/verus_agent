@@ -1,7 +1,13 @@
 # Verus Mobile integration
 
-Start with the [v1.1.1 implementation guide](knowledge/MOBILE_V1.1.1.md)
-for the Android GitHub APK and announced iOS TestFlight release. It covers
+Start with [Mobile v1.1.1-1](knowledge/MOBILE_V1.1.1-1.md) for experimental
+connected apps on the Android GitHub APK and announced iOS TestFlight release.
+Use `verus.mobile.capabilities` for discovery. Review the exact signed request,
+encrypted response, storage controls and revocation path in a consuming app.
+The agent reviews declarations only for this handshake. See
+[Zdar](knowledge/ZDAR.md) for a browser example.
+
+The [v1.1.1 implementation guide](knowledge/MOBILE_V1.1.1.md) covers
 native registration, modification, transfer and linking, local upload
 encryption, App Encryption authentication and read batching. The [October
 store guide](knowledge/MOBILE_V1.1.0-21.md) preserves the `v1.1.0-21` evidence
@@ -62,10 +68,10 @@ data_packet = helper.generate_data_packet_request_link(
 )
 ```
 
-The release identifies User Data, Data Packet, and Identity Update request
-routes as experimental. Pinned upstream source also exposes experimental App
-Encryption; the local helper remains blocked from task activation until its
-privacy/device-level contract is reviewed. HTTPS is required by default. The helper
+User Data, Data Packet, Identity Update, App Authorization, App Encryption
+and delegated requests require experimental deeplinks. Agent task activation
+for App Authorization and App Encryption links remains blocked.
+HTTPS is required by default. The helper
 allows HTTP only when the caller explicitly selects `allow_insecure_http=True`
 and the process sets `VERUS_MOBILE_ALLOW_INSECURE_HTTP=true` while
 `VERUS_RUNTIME_ENVIRONMENT` is `development`, `local`, or `test`. Production

@@ -56,7 +56,10 @@ PROTOCOL_FACTS = {
     "blocks_per_day": 1440,             # 60s × 1440 = 86400s = 24h
     "mining_algorithm": "VerusHash 2.3",  # solution version 9, December 4, 2026
     "hash_activation_utc": "2026-12-04T19:00:00Z",
-    "mandatory_upgrade_utc": "2026-12-17T19:00:00Z",
+    # Announced restoration target, not evidence of completion.
+    "mandatory_upgrade_utc": "2026-12-21T19:00:00Z",
+    "recommended_daemon_version": "1.3.0-3",
+    "cleanup_status": "unverified, majority on v1.3.0-3 or later requested for cleanup",
     "defi_availability": "unverified, check network controls separately",
     "knowledge_topic": "protocol",
     "consensus": "Verus Proof of Power (50% PoW / 50% PoS)",
@@ -173,15 +176,17 @@ VERUSPAY_DEEP_LINK_SCHEME = "i5jtwbp6zymeay9llnraglgjqgdrffsau4"
 WALLET_ENVIRONMENTS = ["extension", "mobile", "desktop"]
 
 # ---------------------------------------------------------------------------
-# Verus Mobile release channels checked 2026-11-15. The v1.1.1 tester
+# Verus Mobile testing release checked 2026-12-22. The v1.1.1-1 tester
 # release and the v1.1.0-21 public store baseline are distinct.
 # ---------------------------------------------------------------------------
 # Used by the agent to guide app developers on when mobile can replace
 # desktop workflows.
 VERUS_MOBILE_WALLET_CAPABILITIES = {
     "release": {
-        "current": "v1.1.1",
-        "verified_at": "2026-11-15",
+        "current": "v1.1.1-1",
+        "verified_at": "2026-12-22",
+        "store_snapshot_at": "2026-11-15",
+        "testflight_invite": "https://testflight.apple.com/join/A6e5WS35",
         "current_channel": "Android GitHub APK and announced iOS TestFlight testing release",
         "store_current": "v1.1.0-21",
         "store_release_date": "2026-10-12",
@@ -189,19 +194,19 @@ VERUS_MOBILE_WALLET_CAPABILITIES = {
         "android_store_source": "https://play.google.com/store/apps/details?hl=en&id=org.autonomoussoftwarefoundation.verusmobile.android",
         "ios_marketing_version": "1.1.0",
         "ios_source": "https://apps.apple.com/us/app/verus-mobile/id6447361908",
-        "announcement_source": "https://github.com/VerusCoin/Verus-Mobile/releases/tag/v1.1.1",
+        "announcement_source": "https://github.com/VerusCoin/Verus-Mobile/releases/tag/v1.1.1-1",
         "store_announcement_source": "https://t.me/TruthAndPrivacyForAll/422",
         "ios_status": "public Apple metadata exposes 1.1.0; October announcement identifies build -21",
-        "ios_testflight": "v1.1.1",
+        "ios_testflight": "v1.1.1-1",
         "ios_testflight_status": "announced; availability and installed build not independently verified",
-        "android_apk": "v1.1.1",
-        "published_at": "2026-11-15",
-        "tag_commit": "d82d0e8ea457979778a857c9812b7aa29ebd0410",
-        "source": "https://github.com/VerusCoin/Verus-Mobile/releases/tag/v1.1.1",
+        "android_apk": "v1.1.1-1",
+        "published_at": "2026-12-18",
+        "tag_commit": "f1a7238845d3a32e724c9f62aab2a7845d762189",
+        "source": "https://github.com/VerusCoin/Verus-Mobile/releases/tag/v1.1.1-1",
         "source_binary_equivalence": "not independently established for APK, TestFlight or public store binaries",
     },
     "shielded_support": {
-        "source_status": "legacy private-transaction guidance; no v1.1.1 device validation",
+        "source_status": "legacy private-transaction guidance, no v1.1.1-1 device validation",
         "android_private_transactions": True,
         "ios_private_transactions": True,
         "feature_parity_ios_android": None,
@@ -226,9 +231,11 @@ VERUS_MOBILE_WALLET_CAPABILITIES = {
             "DataPacketRequest",
             "UserDataRequest",
             "AppEncryptionRequest",
+            "AppAuthorizationRequest",
         ],
         "legacy_unverified_for_current_release": [],
-        "local_task_activation_blocked_for": ["AppEncryptionRequest"],
+        "local_task_activation_blocked_for": ["AppEncryptionRequest", "AppAuthorizationRequest"],
+        "delegated_requests_require_experimental_deeplinks": True,
         "encoding": "Base64URL of GenericRequest.toBuffer(); use toWalletDeeplinkUri()",
         "mobile_url_length_must_be_less_than": 2046,
         "experimental_setting": "Wallet Settings -> General Settings -> Enable experimental deeplinks",
@@ -237,9 +244,23 @@ VERUS_MOBILE_WALLET_CAPABILITIES = {
         "veruspay_v4_invoice": "supported_with_burn_invoices",
         "authentication_request": "supported",
         "identity_update_request": "supported_experimental",
+        "app_authorization_request": "upstream_source_experimental; offline_plan_review_only",
         "app_encryption_request": "upstream_source_experimental; local_task_activation_blocked",
         "data_packet_request": "supported_experimental",
         "user_data_request": "supported_experimental",
+    },
+    "connected_apps": {
+        "menu": "Services -> Connected Apps",
+        "authorization": "User approves one delegate for the app namespace. Guided setup saves progress.",
+        "required_details": ["AuthenticationRequest", "AppAuthorizationRequest"],
+        "optional_last_detail": "AppEncryptionRequest",
+        "reply": "Encrypted, signed, bound to the original request and verified user",
+        "delegated_sign_in": "No transaction or fee for an effective existing approval",
+        "shared_storage": "Optional user and app writers, user retains revocation and recovery",
+        "setup": "Optional gift funding, storage identity transfer and encrypted channel",
+        "storage_discovery": "Separate encrypted basic login with returnStorageIdentities",
+        "disconnect": "Remove instance approval or separately reclaim storage and check control",
+        "agent_execution": "Offline review only. No delegation, key access, provisioning or signing.",
     },
     "gift_cards": {
         "supported": True,
@@ -273,6 +294,12 @@ VERUS_MOBILE_WALLET_CAPABILITIES = {
         "identity_update": "current identity UTXO distinct from aggregated history; staged review, local upload encryption and verified funding",
     },
     "tester_release_updates": {
+        "connected_apps": "Experimental app authorization, delegated login, shared storage and encrypted channels",
+        "fixes": [
+            "delete registration tracking at any stage",
+            "handle uncertain Electrum broadcasts and verify spent inputs",
+            "improve gift card funding and claims, errors and new Testnet profile defaults",
+        ],
         "registration": "separately reviewed name commitment and registration; namespace and referral checks, wallet private address when available, resumable local progress",
         "identity_management": "edit controllers, threshold, recovery, revocation and private address against the current identity output",
         "identity_transfer": "same-chain recipient; review resulting authorities and funds staying or returning to wallet",
@@ -282,11 +309,12 @@ VERUS_MOBILE_WALLET_CAPABILITIES = {
         "app_encryption": "signed envelope, explicit scope ownership and selected identity checks; encrypted response; agent task remains blocked",
         "rpc_performance": "deduplicate refresh reads per system; batch independent allowlisted reads without merging per-address balance totals",
         "ui_and_lifecycle": "revoke/recover, manual versus background loading, profile switching, reason-specific login, profile-scoped notifications, PBaaS resolution and control labels",
-        "agent_execution": "reference only; no new capability, wallet authority or RPC permission",
+        "agent_execution": "Offline metadata and plan review only. No new wallet authority or RPC permission.",
     },
     "store_updates": ["navigation and animation performance", "identity state change and legacy login display fixes", "Android 16 KB page-size support"],
     "knowledge": {
-        "capability": "verus.knowledge.get", "topic": "mobile", "path": "knowledge/MOBILE_V1.1.1.md",
+        "capability": "verus.knowledge.get", "topic": "mobile", "path": "knowledge/MOBILE_V1.1.1-1.md",
+        "architecture": "dream", "example": "zdar", "previous_tester": "mobile_v1_1_1",
         "request_guide": "qr", "plan_review": "verus.mobile.review_request",
     },
     "validation_expansion": [
@@ -349,8 +377,8 @@ MEMO_REQUIRES_Z_ADDRESS = True
 # ---------------------------------------------------------------------------
 MIN_DAEMON_VERSION = 1030000  # Local encoding of 1.3.0, revision compared separately
 MIN_DAEMON_VERSION_STR = "1.3.0-1"
-MIN_DAEMON_VERSION_SOURCE = "https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-1"
-MIN_DAEMON_VERSION_VERIFIED_AT = "2026-12-15"
+MIN_DAEMON_VERSION_SOURCE = "https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-3"
+MIN_DAEMON_VERSION_VERIFIED_AT = "2026-12-22"
 
 # ---------------------------------------------------------------------------
 # Agent identity
@@ -711,10 +739,16 @@ REFERENCE_LIBRARIES = {
         "package": "verusid-ts-client",
         "github": "https://github.com/VerusCoin/verusid-ts-client",
         "verified_commit": "249b42de8da823318e8b20a4eaf515f9e8e3e68b",
+        "mobile_v1_1_1_1_pin": "249b42de8da823318e8b20a4eaf515f9e8e3e68b",
         "mobile_v1_1_1_pin": "e18701f69153c9eb81927a5c9dfff794bc974a26",
-        "verified_at": "2026-12-15",
+        "verified_at": "2026-12-22",
         "knowledge_topic": "sdk",
         "purpose": "VerusID authentication SDK — signing, verification, login, identity updates",
+        "authorization_exports": [
+            "createAppAuthorizationRequest(params)",
+            "validateAppAuthorizationRequest(request, options?)",
+            "getAppAuthorizationOperationID(request)",
+        ],
         "key_class": "VerusIdInterface",
         "constructor": "new VerusIdInterface(chainId, baseURL, config?, rpcRequestOverride?, APIAuth?)",
         "methods_new_api": [
@@ -724,6 +758,7 @@ REFERENCE_LIBRARIES = {
             "signGenericResponse(response, wif, identity?, height?)",
             "verifyGenericRequest(request, identity?, chainIAddr?, sigBlockTime?, acceptUnsigned?, resolveSystem?, options?)",
             "verifyDelegatedGenericRequest(request, options)",
+            "getDelegatedStorageIdentities(request, options)",
             "verifyAppAuthorizationResponse(response, request, user, sigBlockTime?, decryptDetails?)",
             "verifyAuthenticationStorageResponse(response, request, decryptDetails, user?, sigBlockTime?)",
             "verifyGenericResponse(response, identity?, chainIAddr?, sigBlockTime?)",
@@ -764,10 +799,11 @@ REFERENCE_LIBRARIES = {
         "package": "verus-typescript-primitives",
         "github": "https://github.com/VerusCoin/verus-typescript-primitives",
         "verified_commit": "a89f59a21f4735a9014a7a3a6c64b5d509b0d096",
+        "mobile_v1_1_1_1_pin": "a89f59a21f4735a9014a7a3a6c64b5d509b0d096",
         "mobile_v1_1_1_pin": "d5e3068021cfa83e3aae489403f4d63aad0c1a6c",
         "compatibility_update": "https://github.com/VerusCoin/verus-typescript-primitives/pull/45",
         "daemon_1_2_18_status": "source compatibility review only; binary interoperability not tested",
-        "verified_at": "2026-12-15",
+        "verified_at": "2026-12-22",
         "knowledge_topic": "sdk",
         "purpose": "Core data types: GenericRequest/Response, VDXF, Identity, PBaaS, Offers",
         "key_classes_new_login": [
@@ -777,6 +813,9 @@ REFERENCE_LIBRARIES = {
             "AuthenticationRequestOrdinalVDXFObject — login auth ordinal",
             "AuthenticationRequestDetails — requestID, recipientConstraints, expiryTime",
             "AuthenticationResponseDetails — flags, requestID",
+            "AppAuthorizationRequestDetails — shared storage flag, gift and offered identities",
+            "AppAuthorizationResponseDetails — outcome and storage IDs",
+            "AppAuthorizationIdentity — identityID and systemID for a scoped grant",
             "RecipientConstraint — REQUIRED_ID(1), REQUIRED_SYSTEM(2), REQUIRED_PARENT(3)",
             "VerifiableSignatureData — systemID, identityID, signatureAsVch (replaces VerusIDSignature)",
             "ResponseURI — TYPE_POST(1), TYPE_REDIRECT(2)",
@@ -812,8 +851,9 @@ REFERENCE_LIBRARIES = {
         "version": "0.1.0",
         "github": "https://github.com/VerusCoin/verusd-rpc-ts-client",
         "verified_commit": "9bb548138948b2694fcf329f46bb702c0a2bae15",
+        "mobile_v1_1_1_1_pin": "9bb548138948b2694fcf329f46bb702c0a2bae15",
         "mobile_v1_1_1_pin": "f3dcd552d6940422e875f8f657ee3d8e2097b37b",
-        "verified_at": "2026-12-15",
+        "verified_at": "2026-12-22",
         "knowledge_topic": "sdk",
         "author": "Michael Filip Toutonghi",
         "purpose": "TypeScript daemon RPC client used by verusid-ts-client. Verify responses server-side.",

@@ -68,8 +68,9 @@ prompts, test fixtures, reports, or artifacts.
   It is not a Dokploy deployment contract.
 - `VerusCLI` selects a configured local CLI binary when valid and otherwise
   uses HTTP JSON-RPC.
-- The source-coded daemon floor is the mandatory `1.3.0-1` release verified
-  2026-12-15. Initialization requires `getinfo` to prove Testnet and report
+- The daemon connectivity floor remains `1.3.0-1`. The December cleanup
+  recommendation is `1.3.0-3` or later, checked 2026-12-22. The December 21
+  target does not establish restoration. Initialization requires `getinfo` to prove Testnet and report
   `VRSCversion`. Numeric `version` identifies a separate client. Connectivity,
   network, version detection, and floor failures fail closed. Re-verify the
   current official release and any project-specific floor before live work.
@@ -125,12 +126,18 @@ prompts, test fixtures, reports, or artifacts.
 
 ## Verus Mobile
 
-- The latest GitHub release is `v1.1.1` (Android APK and announced iOS
+- The December tester release is `v1.1.1-1` (Android APK and announced iOS
   TestFlight testing release). On 2026-11-15 Google Play still exposed
   `1.1.0-21` and Apple exposed public marketing version `1.1.0`; the October
   announcement identifies store build `-21`. Do not assert source/store
   binary equality or device validation.
-- Read [the v1.1.1 guide](knowledge/MOBILE_V1.1.1.md) for registration,
+- For connected apps read [v1.1.1-1](knowledge/MOBILE_V1.1.1-1.md),
+  [DREAM](knowledge/DREAM_APPS.md) and [Zdar](knowledge/ZDAR.md). Separate
+  app namespace, instance delegate, user, shared storage and channel.
+  Recheck current authority and distinguish removing an approval from
+  reclaiming storage. App Authorization is available for offline plan review
+  only. Keep agent signing, provisioning and delegated writes disabled.
+- Read [the November v1.1.1 guide](knowledge/MOBILE_V1.1.1.md) for registration,
   identity management/transfer/linking, staged review, local upload
   encryption, App Encryption authentication, and RPC batching. The
   [October store guide](knowledge/MOBILE_V1.1.0-21.md) remains available.

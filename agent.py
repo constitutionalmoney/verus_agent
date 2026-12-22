@@ -29,6 +29,7 @@ from verus_agent.config import (
     AGENT_DOMAIN,
     AGENT_ROLE,
     APP_NAMESPACE,
+    VERUS_MOBILE_WALLET_CAPABILITIES,
     VerusConfig,
 )
 from verus_agent.currency_review import review_currency
@@ -212,8 +213,15 @@ class VerusBlockchainAgent:
         self.cooperation_tendency = 0.8
         self.innovation_capability = 0.5
 
-        # Capability dispatch table
-        self._capability_handlers: Dict[str, Any] = {}
+        # Only these local reads are available before daemon initialization.
+        # process_task still applies the project's activation profile.
+        self._offline_handlers = {
+            "verus.knowledge.get": self._handle_knowledge_get,
+            "verus.currency.review": self._handle_currency_review,
+            "verus.mobile.review_request": self._handle_request_review,
+            "verus.mobile.capabilities": self._handle_mobile_capabilities,
+        }
+        self._capability_handlers: Dict[str, Any] = self._offline_handlers.copy()
 
         # Cross-project activation, per-mutation approval, idempotency, and
         # single-writer state. The durable outbox is opened lazily only for an
@@ -228,6 +236,10 @@ class VerusBlockchainAgent:
     # ------------------------------------------------------------------
     # Lifecycle
     # ------------------------------------------------------------------
+
+    def can_run_offline(self, capability: str) -> bool:
+        """Report daemon independence only. This does not grant activation."""
+        return capability in self._offline_handlers
 
     async def initialize(self) -> None:
         """Initialize all sub-modules and connect to the Verus daemon."""
@@ -354,6 +366,10 @@ class VerusBlockchainAgent:
         params = task.get("params", {})
 
         start = time.monotonic()
+        # An offline review cannot complete or repair daemon startup.
+        resume_state = self.state if self.state in (
+            VerusAgentState.INITIALIZING, VerusAgentState.ERROR, VerusAgentState.SHUTDOWN
+        ) else VerusAgentState.IDLE
         self.state = VerusAgentState.PROCESSING_TASK
         self.last_activity = datetime.now()
 
@@ -437,7 +453,6 @@ class VerusBlockchainAgent:
             # Log experience for learning
             await self._log_experience(capability, True, elapsed)
 
-            self.state = VerusAgentState.IDLE
             return TaskResult(
                 task_id=task_id,
                 capability=capability,
@@ -451,7 +466,6 @@ class VerusBlockchainAgent:
             self.tasks_failed += 1
             await self._log_experience(capability, False, elapsed)
 
-            self.state = VerusAgentState.IDLE
             logger.error("Task %s failed: %s", task_id, exc)
             return TaskResult(
                 task_id=task_id,
@@ -460,6 +474,8 @@ class VerusBlockchainAgent:
                 error=str(exc),
                 processing_time_ms=round(elapsed, 2),
             )
+        finally:
+            self.state = resume_state
 
     # ------------------------------------------------------------------
     # Status / Health (matching existing agent patterns)
@@ -647,9 +663,7 @@ class VerusBlockchainAgent:
     def _build_capability_handlers(self) -> None:
         """Build the mapping from capability strings to handler methods."""
         self._capability_handlers = {
-            "verus.knowledge.get": self._handle_knowledge_get,
-            "verus.currency.review": self._handle_currency_review,
-            "verus.mobile.review_request": self._handle_request_review,
+            **self._offline_handlers,
             "verus.identity.get": self._handle_identity_get,
             "verus.identity.create": self._handle_identity_create,
             "verus.identity.update": self._handle_identity_update,
@@ -764,7 +778,6 @@ class VerusBlockchainAgent:
                 "verus.mobile.app_encryption_request_link": self._handle_mobile_app_encryption_request_link,
                 "verus.mobile.user_data_request_link": self._handle_mobile_user_data_request_link,
                 "verus.mobile.data_packet_request_link": self._handle_mobile_data_packet_request_link,
-                "verus.mobile.capabilities": self._handle_mobile_capabilities,
             })
 
         # --- Provenance handlers (Phase 5) ---
@@ -1682,12 +1695,22 @@ class VerusBlockchainAgent:
     async def _handle_mobile_generic_request_link(self, **params) -> Dict[str, Any]:
         """Generate a compact GenericRequest deeplink (verus://1/<payload>)."""
         details = params.get("detail_types")
-        if not isinstance(details, list) or not details or "AppEncryptionRequest" in details:
-            raise ValueError("Declare supported request details. App Encryption remains blocked.")
+        blocked = VERUS_MOBILE_WALLET_CAPABILITIES["deeplinks"]["local_task_activation_blocked_for"]
+        if not isinstance(details, list) or not details or any(kind in details for kind in blocked):
+            raise ValueError("Declare supported details. App Authorization and App Encryption remain blocked.")
+        scope_flags = ("app_or_delegator", "return_storage_identities", "requires_shared_storage")
+        if any(type(params.get(flag, False)) is not bool for flag in scope_flags):
+            raise ValueError("Request scope flags must be booleans.")
+        if params.get("requires_shared_storage"):
+            raise ValueError("Shared storage setup requires App Authorization and is review-only.")
+        if params.get("return_storage_identities") and (
+            details != ["AuthenticationRequest"] or not params.get("app_or_delegator")
+        ):
+            raise ValueError("Storage discovery requires a separate scoped login.")
         result = self.mobile_helper.generate_generic_request_link(
             compact_payload=params["compact_payload"],
             detail_types=details,
-            requires_experimental=params.get("requires_experimental", False),
+            requires_experimental=bool(params.get("requires_experimental") or params.get("app_or_delegator")),
             legacy_fallback_uri=params.get("legacy_fallback_uri", ""),
             response_endpoint=params.get("response_endpoint", ""),
             allow_insecure_http=params.get("allow_insecure_http", False),
@@ -1779,7 +1802,7 @@ class VerusBlockchainAgent:
 
     async def _handle_mobile_capabilities(self, **_params) -> Dict[str, Any]:
         """Return the mobile capability snapshot used for developer guidance."""
-        return self.mobile_helper.get_mobile_capabilities()
+        return (self.mobile_helper or VerusMobileHelper()).get_mobile_capabilities()
 
     # ------------------------------------------------------------------
     # VDXF Data Pipeline handlers (Phase 5)

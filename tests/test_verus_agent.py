@@ -701,9 +701,13 @@ class TestVerusBlockchainAgent:
         assert status["agent_id"] == AGENT_ID
         assert status["state"] == "idle"
         assert status["network"] == "testnet"
-        # Before initialization no handlers are active, while the implemented
-        # source inventory remains available for diagnostics.
-        assert status["capabilities"] == []
+        # Before startup only the four profile-approved offline reads are active.
+        assert status["capabilities"] == [
+            "verus.currency.review",
+            "verus.knowledge.get",
+            "verus.mobile.capabilities",
+            "verus.mobile.review_request",
+        ]
         assert len(status["implemented_capabilities"]) >= 14
         assert status["metrics"]["cli_call_count"] == 10
 
