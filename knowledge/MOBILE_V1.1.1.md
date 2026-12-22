@@ -1,6 +1,7 @@
 # Verus Mobile v1.1.1
 
-Checked 2026-11-15. **Latest GitHub release: v1.1.1**, a call for testers
+Historical snapshot checked 2026-11-15. See [v1.1.1-1](MOBILE_V1.1.1-1.md)
+for December connected apps. The November v1.1.1 call for testers
 focused on the VerusID lifecycle. The release does not replace the separately
 observed public-store baseline.
 

@@ -18,8 +18,9 @@ details, or unpublished/reconstruction-enabling intellectual property.
   marketplace, IP protection, and swarm security default off.
 - Initialization requires `getinfo.testnet` to be true, the VRSCTEST `chainid`, and `VRSCversion`
   at least [1.3.0-1](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-1),
-  verified 2026-12-15. Numeric `version` alone cannot prove the Verus release.
-  See [the December 17 deadline and restoration status](knowledge/PROTOCOL_V1.3.md).
+  reaffirmed by the [1.3.0-3 cleanup release](https://github.com/VerusCoin/VerusCoin/releases/tag/v1.3.0-3).
+  Target 1.3.0-3 or later. Numeric `version` alone cannot prove the Verus release.
+  See [the December 21 target and restoration status](knowledge/PROTOCOL_V1.3.md).
 - Every new mutation re-checks Testnet, the version floor, peer connectivity,
   and synchronization immediately before dispatch.
 - Raw RPC dispatch is limited to reviewed read-only methods. Every other RPC
@@ -131,24 +132,29 @@ keyword arguments above). Check `errors` even when task dispatch succeeds.
 These checks cover draft structure. They cannot verify a signature, resolve
 chain state, activate a wallet or submit a transaction.
 
-## Verus developer knowledge and Mobile v1.1.1
+## Verus developer knowledge and Mobile v1.1.1-1
 
-The [knowledge index](knowledge/INDEX.md) and [Mobile v1.1.1 guide](knowledge/MOBILE_V1.1.1.md)
-cover VerusID registration, transfer, management, linking, local encryption
-and RPC batching for the GitHub APK and announced iOS TestFlight release.
-The separate October store baseline remains `v1.1.0-21` (Google Play);
-Apple publishes marketing version `1.1.0`. The knowledge also covers SDK pins,
-daemon compatibility, DREAM apps, bootstraps, treasury and community projects.
+Start with the [knowledge index](knowledge/INDEX.md). The
+[December tester guide](knowledge/MOBILE_V1.1.1-1.md) covers App Authorization,
+shared storage, delegated login and revocation for the GitHub APK and announced
+iOS TestFlight release. Use [DREAM](knowledge/DREAM_APPS.md) to structure
+a serverless client and [Zdar](knowledge/ZDAR.md) to trace a Testnet example.
+The [November identity guide](knowledge/MOBILE_V1.1.1.md) and October
+store snapshot `v1.1.0-21` remain available.
 
 Read the bundled references offline, without daemon initialization:
 
 ```python
 from verus_agent.knowledge import get_knowledge
 
-reference = get_knowledge("mobile")  # use "mobile_store" for the October snapshot
+reference = get_knowledge("mobile")
+architecture = get_knowledge("dream")
+example = get_knowledge("zdar")
 ```
 
 The read-only `verus.knowledge.get` task capability returns the same content.
+`verus.mobile.capabilities` lists features and `verus.mobile.review_request`
+checks synthetic connection plans offline. App Authorization stays review-only.
 Mobile helpers wrap already encoded Testnet payloads; they do not sign,
 simulate wallet approval, or prove on-chain completion. See
 [`verus-mobile-integration.md`](verus-mobile-integration.md). The earlier

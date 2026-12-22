@@ -78,3 +78,17 @@ def test_generic_transport_and_callback_wire_types() -> None:
     assert "TYPE_REDIRECT = new BN(2, 10)" in response_uri
     assert "base64url.encode(this.toBuffer())" in envelope
     assert "toWalletDeeplinkUri()" in request and "toQrString()" in request
+
+
+def test_connected_app_request_storage_and_outcomes() -> None:
+    request = _read("src/vdxf/classes/appauthorization/AppAuthorizationRequestDetails.ts")
+    response = _read("src/vdxf/classes/appauthorization/AppAuthorizationResponseDetails.ts")
+    login = _read("src/vdxf/classes/login/AuthenticationRequestDetails.ts")
+    channel = _read("src/vdxf/classes/appencryption/AppEncryptionRequestDetails.ts")
+    envelope = _read("src/vdxf/classes/envelope/GenericEnvelope.ts")
+    assert "FLAG_REQUIRES_SHARED_STORAGE = new BN(1)" in request
+    assert "FLAG_CONTAINS_GIFT = new BN(2)" in request and "FLAG_CONTAINS_OFFERS = new BN(4)" in request
+    assert all(outcome in response for outcome in ("SUCCESS = 0", "REJECTED = 1", "FAILED = 2"))
+    assert "FLAG_RETURN_STORAGE_IDENTITIES = new BN(8)" in login
+    assert "secondaryderivationid: this.hasSecondaryDerivationID()" in channel
+    assert "getRawDataSha256(includeSig = false)" in envelope

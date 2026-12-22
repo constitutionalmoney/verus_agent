@@ -1,7 +1,23 @@
 # SDK commits, wallet pins and daemon compatibility
 
-Mobile v1.1.1 dependencies reviewed 2026-11-15. The October source and daemon
-compatibility record follows below. Prefer full commit pins to package labels.
+## December 22, 2026 connected apps
+
+Mobile v1.1.1-1 [manifest](https://github.com/VerusCoin/Verus-Mobile/blob/f1a7238845d3a32e724c9f62aab2a7845d762189/package.json) and
+[pnpm lock](https://github.com/VerusCoin/Verus-Mobile/blob/f1a7238845d3a32e724c9f62aab2a7845d762189/pnpm-lock.yaml) now resolve the three December
+heads in the table below. [Zdar's lock](https://github.com/michaeltout/Zdar/blob/1059110eff72e14c9bcf40f522976ea2be8aa73b4262ac519073b47d31718114/pnpm-lock.yaml) differs.
+
+| Build | Identity client | RPC client | Primitives |
+|---|---|---|---|
+| Mobile v1.1.1-1 | `249b42de8da823318e8b20a4eaf515f9e8e3e68b` | `9bb548138948b2694fcf329f46bb702c0a2bae15` | `a89f59a21f4735a9014a7a3a6c64b5d509b0d096` |
+| Zdar snapshot | `249b42de8da823318e8b20a4eaf515f9e8e3e68b` | `f3dcd552d6940422e875f8f657ee3d8e2097b37b` | `a89f59a21f4735a9014a7a3a6c64b5d509b0d096` |
+
+Follow [Mobile setup and verification](MOBILE_V1.1.1-1.md) and the
+[browser example](ZDAR.md). Use `createAppAuthorizationRequest` for
+bootstrap. Round-trip both variants with the chosen library set, including
+`appEncryption: false`, signature-inclusive response correlation and
+rejection handling. Separately test encrypted storage discovery, authority
+changes and invalid grants. These are source pins, with no device validation.
+The November wallet and October compatibility records remain historical.
 
 ## December 15, 2026 builder snapshot
 
@@ -21,7 +37,8 @@ transitive copies. Distinct class instances can fail wallet or client
   the recorded wallet and example locks separate from these upstream heads.
 - The December primitives use `secondaryDerivationID`,
   `hasSecondaryDerivationID()` and JSON `secondaryderivationid`. The
-  QR builders and Mobile pin use `derivationID`. Map only at a versioned
+  QR builders and November Mobile pin use `derivationID`. The December
+  wallet uses `secondaryDerivationID`. Map only at a versioned
   boundary before signing. Check the presence flag and secondary index after
   decoding on both sides. An ignored old property can change derivation
   scope. Never rewrite an already signed envelope.

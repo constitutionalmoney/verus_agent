@@ -29,6 +29,7 @@ from verus_agent.config import (
     AGENT_DOMAIN,
     AGENT_ROLE,
     APP_NAMESPACE,
+    VERUS_MOBILE_WALLET_CAPABILITIES,
     VerusConfig,
 )
 from verus_agent.currency_review import review_currency
@@ -650,6 +651,7 @@ class VerusBlockchainAgent:
             "verus.knowledge.get": self._handle_knowledge_get,
             "verus.currency.review": self._handle_currency_review,
             "verus.mobile.review_request": self._handle_request_review,
+            "verus.mobile.capabilities": self._handle_mobile_capabilities,
             "verus.identity.get": self._handle_identity_get,
             "verus.identity.create": self._handle_identity_create,
             "verus.identity.update": self._handle_identity_update,
@@ -764,7 +766,6 @@ class VerusBlockchainAgent:
                 "verus.mobile.app_encryption_request_link": self._handle_mobile_app_encryption_request_link,
                 "verus.mobile.user_data_request_link": self._handle_mobile_user_data_request_link,
                 "verus.mobile.data_packet_request_link": self._handle_mobile_data_packet_request_link,
-                "verus.mobile.capabilities": self._handle_mobile_capabilities,
             })
 
         # --- Provenance handlers (Phase 5) ---
@@ -1682,8 +1683,9 @@ class VerusBlockchainAgent:
     async def _handle_mobile_generic_request_link(self, **params) -> Dict[str, Any]:
         """Generate a compact GenericRequest deeplink (verus://1/<payload>)."""
         details = params.get("detail_types")
-        if not isinstance(details, list) or not details or "AppEncryptionRequest" in details:
-            raise ValueError("Declare supported request details. App Encryption remains blocked.")
+        blocked = VERUS_MOBILE_WALLET_CAPABILITIES["deeplinks"]["local_task_activation_blocked_for"]
+        if not isinstance(details, list) or not details or any(kind in details for kind in blocked):
+            raise ValueError("Declare supported details. App Authorization and App Encryption remain blocked.")
         result = self.mobile_helper.generate_generic_request_link(
             compact_payload=params["compact_payload"],
             detail_types=details,
@@ -1779,7 +1781,7 @@ class VerusBlockchainAgent:
 
     async def _handle_mobile_capabilities(self, **_params) -> Dict[str, Any]:
         """Return the mobile capability snapshot used for developer guidance."""
-        return self.mobile_helper.get_mobile_capabilities()
+        return (self.mobile_helper or VerusMobileHelper()).get_mobile_capabilities()
 
     # ------------------------------------------------------------------
     # VDXF Data Pipeline handlers (Phase 5)

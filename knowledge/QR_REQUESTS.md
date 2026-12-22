@@ -1,9 +1,12 @@
 # Build and review QR requests for Verus Mobile
 
-Reviewed 2026-12-15. Use the [Mobile v1.1.1 source](MOBILE_V1.1.1.md) for
-acceptance, [SDK pins](SDK_AND_PRIMITIVES.md) for serialization, and these
-examples for design. A successful decode or signature on an envelope gives
-no authority to move funds or modify a VerusID.
+Updated 2026-12-22. For **App Authorization** on Mobile v1.1.1-1 follow
+[the connected app contract](MOBILE_V1.1.1-1.md). Use only authentication,
+authorization and optional final App Encryption. This path has distinct
+correlation and expiry rules. Discover storage in a subsequent signed login.
+For the December 15 community examples below, keep the original
+[November wallet](MOBILE_V1.1.1.md) and [SDK pins](SDK_AND_PRIMITIVES.md)
+in view. A decode or signature alone cannot authorize a payment or ID edit.
 
 | Surface | Useful implementation evidence | Limits |
 |---|---|---|
@@ -198,7 +201,10 @@ redirect parameters or in-memory status.
 
 ## Callback contract
 
-Use bounded HTTPS `application/octet-stream` POST bytes. Reject unknown,
+For the community examples below use bounded HTTPS `application/octet-stream`
+POST bytes. For App Authorization use the [December verifier](MOBILE_V1.1.1-1.md)
+with `request.getRawDataSha256(true)` and separate timely admission from
+later confirmation. For the ordinary request path reject unknown,
 expired, duplicate and wrong-environment sessions. Parse with a fresh
 `GenericResponse` and require complete consumption. Verify signer, system,
 signature height, time and expected authority. Match the signed request ID,

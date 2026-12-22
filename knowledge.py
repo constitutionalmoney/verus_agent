@@ -8,13 +8,15 @@ from importlib.resources import files
 from typing import Any
 
 
-KNOWLEDGE_AS_OF = "2026-12-15"
+KNOWLEDGE_AS_OF = "2026-12-22"
 KNOWLEDGE_TOPICS = {
     "index": "INDEX.md",
     "protocol": "PROTOCOL_V1.3.md",
     "currency": "CURRENCY_OPTIONS.md",
     "qr": "QR_REQUESTS.md",
-    "mobile": "MOBILE_V1.1.1.md",
+    "mobile": "MOBILE_V1.1.1-1.md",
+    "mobile_v1_1_1": "MOBILE_V1.1.1.md",
+    "zdar": "ZDAR.md",
     "mobile_store": "MOBILE_V1.1.0-21.md",
     "sdk": "SDK_AND_PRIMITIVES.md",
     "dream": "DREAM_APPS.md",
@@ -25,7 +27,8 @@ _SNAPSHOT_DATES = {
     "mobile_store": "2026-10-15",
     "resources": "2026-10-15",
     "community": "2026-10-15",
-    "mobile": "2026-11-15",
+    "mobile_v1_1_1": "2026-11-15",
+    "currency": "2026-12-15",
 }
 
 

@@ -1,6 +1,6 @@
 """Offline Testnet mobile link helpers and capability metadata.
 
-See knowledge/MOBILE_V1.1.1.md for the latest tester release and
+See knowledge/MOBILE_V1.1.1-1.md for the December tester release and
 knowledge/MOBILE_V1.1.0-21.md for the separate October store snapshot.
 
 GenericRequest methods wrap an already serialized Base64URL payload. Use the
@@ -11,9 +11,9 @@ binary protocol objects, render QR images, hold keys, or approve wallet actions.
 Legacy login/payment and application-specific marketplace scaffolds remain
 separate and are not evidence of current wallet interoperability.
 
-Identity Update, User Data, Data Packet and App Encryption routes are gated by
-Mobile's experimental-deeplinks setting. App Encryption remains blocked from
-local task activation. Mobile v1.1.1 validates invoice tags and rejects
+Identity Update, User Data, Data Packet, App Authorization and App Encryption
+require experimental deeplinks. App Authorization and App Encryption remain
+blocked from local task activation. Mobile v1.1.1 validates invoice tags and rejects
 Sapling invoice destinations.
 
 No helper result proves payment, gift-card funding/claim, identity ownership,
@@ -49,6 +49,8 @@ VRSC_URI_SCHEME = "vrsc"
 GENERIC_REQUEST_URI_PREFIX = "verus://1/"
 _DEEPLINKS = VERUS_MOBILE_WALLET_CAPABILITIES["deeplinks"]
 _EXPERIMENTAL = frozenset(_DEEPLINKS["experimental_setting_required_for"])
+_APP_AUTH = "AppAuthorizationRequest"
+_CONNECT = VERUS_MOBILE_WALLET_CAPABILITIES["connected_apps"]
 _DETAILS = _EXPERIMENTAL | {
     "AuthenticationRequest", "VerusPayInvoiceDetails", "CreateWalletBackupDetails",
     "ProvisionIdentityDetails", "SpendableKeyDetails",
@@ -61,7 +63,12 @@ def _detail_errors(details: list[str]) -> list[str]:
     if not isinstance(details, list) or not details or not all(
         isinstance(d, str) and d in _DETAILS for d in details
     ):
-        return ["Declare supported Mobile v1.1.1 details. Custom transaction templates are unsupported."]
+        return ["Declare supported Mobile details. Custom transaction templates are unsupported."]
+    if _APP_AUTH in details:
+        required = _CONNECT["required_details"]
+        if details not in (required, required + [_CONNECT["optional_last_detail"]]):
+            return ["Use only AuthenticationRequest, AppAuthorizationRequest and optional final AppEncryptionRequest."]
+        return []
     errors = []
     backup = "CreateWalletBackupDetails"
     auth = "AuthenticationRequest"
@@ -85,24 +92,59 @@ def review_request(
     detail_types: list[str], *, testnet: bool, signed: bool, app_or_delegator: bool = False,
     credential_mode: str = "", encrypted_response: bool = False, packet_mode: str = "",
     app_encryption_recipient: bool = False, height: int | None = None,
-    expiry_height: int | None = None,
+    expiry_height: int | None = None, return_storage_identities: bool = False,
+    requires_shared_storage: bool = False, request_ids_match: bool = False,
+    created_at: int | None = None, expiry_time: int | None = None, now: int | None = None,
+    salt_bytes: int | None = None, same_encryption_recipient: bool = False,
+    request_bytes: int | None = None, gift_bytes: int | None = None, gift_bip39: bool = False,
 ) -> dict[str, Any]:
     """Review declarations only. Never accept payloads, private data or keys here."""
     errors = _detail_errors(detail_types)
     if not isinstance(detail_types, list) or not all(isinstance(d, str) for d in detail_types):
         raise ValueError("detail_types must be a list of names")
     if any(type(v) is not bool for v in (
-        testnet, signed, app_or_delegator, encrypted_response, app_encryption_recipient
+        testnet, signed, app_or_delegator, encrypted_response, app_encryption_recipient,
+        return_storage_identities, requires_shared_storage, request_ids_match,
+        same_encryption_recipient, gift_bip39,
     )):
         raise ValueError("Request flags must be booleans")
     if not testnet:
         errors.append("Use VRSCTEST consistently in the envelope, signer and details.")
     kinds = set(detail_types)
+    bootstrap = _APP_AUTH in kinds
+    connected = bootstrap or return_storage_identities
     if not signed and (app_or_delegator or kinds - _OPTIONALLY_SIGNED):
         errors.append("The envelope must be signed.")
+    if return_storage_identities and detail_types != ["AuthenticationRequest"]:
+        errors.append("Discover storage separately with just AuthenticationRequest.")
+    if connected:
+        if not (app_or_delegator and encrypted_response and request_ids_match):
+            errors.append("Declare app/delegate scope, encrypted reply and matching request IDs.")
+        if not (all(type(t) is int and 0 <= t < 2**53 for t in (created_at, expiry_time, now))
+                and created_at <= now < expiry_time):
+            errors.append("Require Unix seconds with creation <= admission < expiry for a new request.")
+    if request_bytes is not None:
+        if type(request_bytes) is not int or request_bytes <= 0:
+            errors.append("Declare the serialized request size as a positive integer.")
+        elif bootstrap and request_bytes > 65536:
+            errors.append("Authorization requests must fit in 64 KiB.")
+        elif not _fits_deeplink(request_bytes):
+            errors.append("The encoded request would exceed the Mobile URI limit.")
+    if bootstrap:
+        if type(salt_bytes) is not int or salt_bytes != 32:
+            errors.append("Use a fresh 32-byte authorization salt.")
+        if gift_bytes is not None or gift_bip39:
+            if not (gift_bip39 and type(gift_bytes) is int and 0 < gift_bytes <= 32768):
+                errors.append("Declare a nested BIP39 gift of at most 32 KiB.")
+            elif type(request_bytes) is int and gift_bytes >= request_bytes:
+                errors.append("The complete request must be larger than its nested gift.")
+            elif not _fits_deeplink(gift_bytes):
+                errors.append("The gift alone would exceed the Mobile URI limit.")
+    elif requires_shared_storage or gift_bytes is not None or gift_bip39 or salt_bytes is not None:
+        errors.append("Use AppAuthorizationRequest for these setup fields.")
     if "UserDataRequest" in kinds:
         if credential_mode != "CREDENTIAL/FULL_DATA":
-            errors.append("Mobile v1.1.1 requires CREDENTIAL/FULL_DATA. Never expand a partial request.")
+            errors.append("Mobile requires CREDENTIAL/FULL_DATA. Never expand a partial request.")
         if not encrypted_response:
             errors.append("User Data requires envelope encryptResponseToAddress.")
     if "DataPacketRequest" in kinds and packet_mode != "FOR_USERS_SIGNATURE":
@@ -110,18 +152,31 @@ def review_request(
     if "AppEncryptionRequest" in kinds:
         if not app_encryption_recipient:
             errors.append("App Encryption requires detail encryptResponseToAddress.")
-        errors.append("App Encryption task activation remains blocked by agent policy.")
+        if bootstrap:
+            if not same_encryption_recipient:
+                errors.append("The channel and envelope encryption recipients must match byte for byte.")
+        else:
+            errors.append("App Encryption task activation remains blocked by agent policy.")
+    elif same_encryption_recipient or (connected and app_encryption_recipient):
+        errors.append("Only declare channel recipients with AppEncryptionRequest.")
     if "IdentityUpdateRequest" in kinds and expiry_height is not None:
         if not (type(height) is int and type(expiry_height) is int
                 and 0 <= height and height + 4 <= expiry_height < 500_000_000):
             errors.append("Identity expiry needs a verified height and at least four blocks remaining.")
     return {
         "errors": errors,
-        "requires_experimental_deeplinks": bool(kinds & _EXPERIMENTAL),
+        "requires_experimental_deeplinks": bool(kinds & _EXPERIMENTAL) or return_storage_identities or app_or_delegator,
+        "review_only": True,
         "wallet_release": VERUS_MOBILE_WALLET_CAPABILITIES["release"]["current"],
         "scope": "Declared plan only. No payload, signature, wallet approval or chain state verified.",
-        "knowledge_topic": "qr",
+        "knowledge_topic": "mobile" if connected else "qr",
     }
+
+
+def _fits_deeplink(byte_count: int) -> bool:
+    """Length of the URI prefix plus unpadded Base64URL, without encoding any data."""
+    length = len(GENERIC_REQUEST_URI_PREFIX) + (byte_count * 4 + 2) // 3
+    return length < _DEEPLINKS["mobile_url_length_must_be_less_than"]
 
 
 def _payload_error(payload: str) -> str:
@@ -569,6 +624,8 @@ class VerusMobileHelper:
         error = _payload_error(payload)
         if not error and detail_types is not None:
             error = " ".join(_detail_errors(detail_types))
+            if not error and _APP_AUTH in detail_types:
+                error = "App Authorization is available for offline plan review only."
         if error:
             return MobileLinkResult(
                 operation="generic_request_link",
@@ -737,7 +794,6 @@ class VerusMobileHelper:
         snapshot["runtime"] = {
             "network": self.network.value,
             "helper_enabled": self.enabled,
-            "agent_identity": self.agent_identity,
         }
         return snapshot
 
